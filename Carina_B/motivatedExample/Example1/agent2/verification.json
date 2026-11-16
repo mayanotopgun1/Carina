@@ -1,0 +1,30 @@
+{
+  "unit": "/home/laix/allStudy/Study0907/Carina_B/runs/run6/agent2/verification.rs",
+  "log": "/home/laix/allStudy/Study0907/Carina_B/runs/run6/agent2/verification.log",
+  "proof_scope": "edited_verification_unit",
+  "program_proved": false,
+  "proven": null,
+  "counts": {
+    "verified": 0,
+    "proved": 0,
+    "errors": 0,
+    "total": 0
+  },
+  "status": "spec_error",
+  "reason": "Verus 检查输入时发现语法、类型或名称等错误，尚未取得有效的证明结论：error: spec functions cannot have `requires`/`ensures`",
+  "execution_status": "complete",
+  "verification_outcome": "inconclusive",
+  "command": [
+    "/home/laix/allStudy/Study0907/Carina_B/.tools/verus",
+    "/home/laix/allStudy/Study0907/Carina_B/runs/run6/agent2/verification.rs",
+    "--crate-type",
+    "lib"
+  ],
+  "returncode": 1,
+  "duration_seconds": 0.653397,
+  "input_sha256": "02b5576f44b5a650b8cf7a4d5fbea407e6562460b451a5d9d879e22145a47280",
+  "input_modified": true,
+  "scope": "edited_verification_unit",
+  "whole_program_requirement_proved": false,
+  "target_function": "solve"
+}

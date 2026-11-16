@@ -1,0 +1,206 @@
+{
+  "name": "list1",
+  "dataset": "dataset/CodeNet_Rust/records.jsonl",
+  "cases": [
+    {
+      "row": 19307,
+      "sample_id": "s866793959",
+      "problem_id": "p02640",
+      "function": "solve",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "title": "鹤龟组合判定",
+      "features": "循环枚举、分支与提前退出"
+    },
+    {
+      "row": 19308,
+      "sample_id": "s084177453",
+      "problem_id": "p02640",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "鹤龟组合判定",
+      "features": "循环枚举、分支与提前退出"
+    },
+    {
+      "row": 3902,
+      "sample_id": "s038367539",
+      "problem_id": "p02411",
+      "function": "grade",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "title": "考试成绩评级",
+      "features": "match、多条件分支、字符返回值"
+    },
+    {
+      "row": 37705,
+      "sample_id": "s475898279",
+      "problem_id": "p02755",
+      "function": "solve",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "title": "消费税反推原价",
+      "features": "枚举搜索、整数除法与双条件"
+    },
+    {
+      "row": 25052,
+      "sample_id": "s977046370",
+      "problem_id": "p02682",
+      "function": "solve",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "title": "三类卡片最大取值和",
+      "features": "多分支、可变状态、整数转换"
+    },
+    {
+      "row": 25053,
+      "sample_id": "s218951264",
+      "problem_id": "p02682",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "三类卡片最大取值和",
+      "features": "多分支、可变状态、加减运算"
+    },
+    {
+      "row": 27951,
+      "sample_id": "s140371045",
+      "problem_id": "p02694",
+      "function": "solve",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "title": "整数复利达到目标所需年数",
+      "features": "无界循环、累加与终止条件"
+    },
+    {
+      "row": 42245,
+      "sample_id": "s431367469",
+      "problem_id": "p02786",
+      "function": "solve",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "title": "怪兽分裂的攻击次数",
+      "features": "反复折半、累加与倍增"
+    },
+    {
+      "row": 31464,
+      "sample_id": "s655855952",
+      "problem_id": "p02712",
+      "function": "solve",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "title": "FizzBuzz 数字部分求和",
+      "features": "范围循环、整除判断与累加"
+    },
+    {
+      "row": 31465,
+      "sample_id": "s881500189",
+      "problem_id": "p02712",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "FizzBuzz 数字部分求和",
+      "features": "范围循环、整除判断与累加"
+    },
+    {
+      "row": 118895,
+      "sample_id": "s684778601",
+      "problem_id": "p03797",
+      "function": "solve",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "title": "Scc 拼件最大组数",
+      "features": "分支、资源约束与整除公式"
+    },
+    {
+      "row": 47081,
+      "sample_id": "s974295449",
+      "problem_id": "p02833",
+      "function": "solve",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "title": "双阶乘的十进制末尾零数",
+      "features": "奇偶分支、反复除法与计数"
+    },
+    {
+      "row": 4303,
+      "sample_id": "s462440503",
+      "problem_id": "p02468",
+      "function": "pow_ext",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "title": "大指数模幂",
+      "features": "循环、奇偶分支、乘法与取模"
+    },
+    {
+      "row": 118896,
+      "sample_id": "s018499295",
+      "problem_id": "p03797",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "Scc 拼件最大组数",
+      "features": "分支、资源约束与整除公式"
+    },
+    {
+      "row": 3927,
+      "sample_id": "s955241132",
+      "problem_id": "p02412",
+      "function": "how_many_ways",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "title": "三个不同整数的定和组合数",
+      "features": "三层循环、计数与 break"
+    },
+    {
+      "row": 100859,
+      "sample_id": "s051753813",
+      "problem_id": "p03448",
+      "function": "solve",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "title": "三种硬币凑出指定金额",
+      "features": "三层枚举、乘法与计数"
+    },
+    {
+      "row": 71417,
+      "sample_id": "s904356008",
+      "problem_id": "p03048",
+      "function": "solve",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "title": "三种盒子凑出指定球数",
+      "features": "两层枚举、除法、取余与计数"
+    },
+    {
+      "row": 106236,
+      "sample_id": "s481779981",
+      "problem_id": "p03544",
+      "function": "calc",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "Lucas 数列第 N 项",
+      "features": "递推循环与多个可变状态"
+    },
+    {
+      "row": 120959,
+      "sample_id": "s215537614",
+      "problem_id": "p03835",
+      "function": "solve",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "title": "有界三元组的定和计数",
+      "features": "两层枚举、范围判断与计数"
+    },
+    {
+      "row": 6774,
+      "sample_id": "s406481296",
+      "problem_id": "p02560",
+      "function": "floor_sum",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "title": "Floor Sum 向下取整求和",
+      "features": "递归、多分支、整除与取余"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+[ROLE]
+
+你负责 PS3「证明补全」：结合当前函数实现、既有规约和 Verus 日志，补充循环不变量、断言及证明块，证明实现满足既有规约。
+
+[INPUT]
+
+- `task.source`：本轮实际验证的完整 Verus 源码，包含函数实现、目标规约和已有证明注解。
+- `task.verification_log`：这份源码最新一次验证的实际日志。
+- `task.functions`：本轮可补充证明的函数名。
+- `task.sites`：本地识别的注解位置，每项包含 `id`、所属 `function`、允许的注解 `kind`、源码 `line` 和附近代码 `context`。
+- `task.annotations`：这些位置已有的证明注解，每项包含 `site`、`kind` 和 `text`。
+
+[OUTPUT]
+
+1. 返回 JSON：`{"reason": "补充证明的依据", "annotations": [{"site": "位置 id", "kind": "invariant", "text": "invariant 0 <= i <= n,"}]}`。
+2. `annotations` 仅列本轮需要更新的位置，`site` 使用输入的位置 `id`，`kind` 与该位置一致。`invariant` 位置填写循环的 `invariant`、`decreases` 等条款；`proof` 位置填写完整的 `assert(...)` 或 `proof { ... }` 证明片段。
+3. 本地流程更新列出位置的注解，并保留其他位置的已有注解。`text` 为空字符串表示删除该位置之前添加的注解；无需更新时填写 `[]`。
+4. `reason` 简述注解如何连接实现状态与目标规约。本地插入这些证明材料，保留已有实现和目标规约，再调用 Verus 验证。

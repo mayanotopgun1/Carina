@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["intent", "variable_mapping"],
+  "properties": {
+    "intent": {"type": "string", "minLength": 20, "description": "必须与 Round1 的 intent 完全相同"},
+    "variable_mapping": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["concept", "variable"],
+        "properties": {
+          "concept": {"type": "string", "minLength": 1},
+          "variable": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  }
+}

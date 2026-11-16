@@ -1,0 +1,8 @@
+error: spec functions cannot have `requires`/`ensures`
+  --> /home/laix/allStudy/Study0907/Carina_B/runs/run6/agent2/verification.rs:28:1
+   |
+28 | pub open spec fn sum_multiples(n: int, k: int) -> int
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: aborting due to 1 previous error
+

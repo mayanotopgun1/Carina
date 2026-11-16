@@ -1,0 +1,8 @@
+【总结】
+根据 Agent1 提供的 intent JSON 生成这个函数的 ACSL 规约。
+
+【要求】
+1. 输入：本轮 JSON 中的 `task.intent` 和 `task.variable_mapping`。`task.intent` 是函数的高层意图，`task.variable_mapping` 是意图概念与 C 变量的对应关系。
+2. 输出：只返回一个 JSON 对象，包含一个 `acsl` 字段。`acsl` 是可直接放入 `/*@ ... */` 注释中的 ACSL 条款。
+3. 函数返回值在 `ensures` 中使用 `\result`，不要把局部变量名当作函数级返回值；意图没有说明全局或状态写入时使用 `assigns \nothing`。
+4. 规约只表达输入意图能支持的前置条件、后置条件和副作用；不补造输入中没有的业务规则。

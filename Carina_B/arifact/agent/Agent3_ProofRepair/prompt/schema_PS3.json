@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["reason", "annotations"],
+  "properties": {
+    "reason": {"type": "string", "minLength": 1},
+    "annotations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["site", "kind", "text"],
+        "properties": {
+          "site": {"type": "string", "minLength": 1},
+          "kind": {"type": "string", "enum": ["invariant", "proof"]},
+          "text": {"type": "string"}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+【总结】
+根据函数、意图、规约和验证信息进行诊断分类或生成测试。
+
+【要求】
+1. 输入：本轮 JSON 的 `task.function`、`task.intent`、`task.contract`、`task.diagnostics`、`task.obligations`、`task.feedback` 和 `task.allowed_obligation_ids`。
+2. 输出：符合 schema 的分类结果或测试结果；测试只引用 `allowed_obligation_ids` 中的 ID。

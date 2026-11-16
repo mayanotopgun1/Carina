@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["intent"],
+  "properties": {
+    "intent": {"type": "string", "minLength": 20, "description": "两到三句自然语言的高层函数意图"}
+  }
+}

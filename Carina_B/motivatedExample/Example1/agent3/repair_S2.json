@@ -1,0 +1,9 @@
+{
+  "functions": [
+    {
+      "name": "solve",
+      "spec": "pub open spec fn all_sum(n: int) -> int {\n    n * (n + 1) / 2\n}\n\npub open spec fn sum_multiples(n: int, k: int) -> int {\n    k * ((n / k) * ((n / k) + 1) / 2)\n}\n\npub open spec fn numeric_sum(n: int) -> int {\n    all_sum(n) - sum_multiples(n, 3) - sum_multiples(n, 5) + sum_multiples(n, 15)\n}"
+    }
+  ],
+  "reason": "诊断显示 spec 函数不能带 requires/ensures 子句。sum_multiples 上的 `requires k > 0` 属于非法声明写法；该函数仅以 k = 3/5/15（均大于 0）调用，故删除该 requires 子句即可保留原有数学含义。"
+}

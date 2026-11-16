@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["acsl"],
+  "properties": {
+    "acsl": {
+      "type": "string",
+      "minLength": 1,
+      "description": "可直接放入 /*@ ... */ 注释中的 ACSL 条款"
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "datasets": [
+    {
+      "id": "AerospaceToySystem",
+      "kind": "toy_system",
+      "source_directory": "AerospaceToySystem",
+      "host_directory": "host/AerospaceToySystem",
+      "original_source_name": "sut_new_m2",
+      "original_archive": "data/b59b9289c2ee569ca945d1c2015552ba_1916974771413093141_m.zip"
+    },
+    {
+      "id": "CodeNet_Rust",
+      "language": "Rust",
+      "kind": "external_code_dataset",
+      "directory": "CodeNet_Rust",
+      "metadata_file": "CodeNet_Rust/metadata.csv",
+      "records_file": "CodeNet_Rust/records.jsonl",
+      "description_archive_sha256": "8b631ae168ba84dce69c7d8e1b6c632256e0155858c2664c6493a5f001b45fdd",
+      "record_fields": [
+        "description",
+        "code",
+        "correctness"
+      ],
+      "description_coverage": 1.0,
+      "source": "https://huggingface.co/datasets/iNeil77/CodeNet",
+      "derived_from": "IBM Project CodeNet",
+      "official_project": "https://github.com/IBM/Project_CodeNet",
+      "official_archive_url": "https://dax-cdn.cdn.appdomain.cloud/dax-project-codenet/1.0.0/Project_CodeNet.tar.gz",
+      "source_format": "Parquet (downloaded input; removed after validation)",
+      "source_rows": 127210,
+      "source_download_bytes": 1760659377,
+      "license_note": "Consult the upstream CodeNet and mirror terms before redistribution.",
+      "upstream_parquet_sha256": {
+        "train-00000-of-00005.parquet": "edf97f99fc7bcdbc491a06f18c27de468faa37e86f4207e787dbc7609b1c42be",
+        "train-00001-of-00005.parquet": "65a9b488dde93115820a158b76741eb3ca8c8d169ed17a303b197e431f7a694f",
+        "train-00002-of-00005.parquet": "9e4dc989eb1a78818af08c67d9bd2e120233ff573e111e033dc49d4986b1ba2f",
+        "train-00003-of-00005.parquet": "6816008709267ddfbd480ef035160a1865c06d9ce68204e7dcfbd29f592fa2de",
+        "train-00004-of-00005.parquet": "17f5757404c62975f87e3b2a0f2a6b478e06184a9868458b69d352ea3d7c9c09"
+      },
+      "description_source": "https://raw.githubusercontent.com/IBM/Project_CodeNet/main/doc/problem_descriptions.tar.gz",
+      "format": "JSONL",
+      "rows": 127210,
+      "problems": 2139,
+      "empty_code_submissions": 3,
+      "status_counts": {
+        "Wrong Answer": 29416,
+        "Accepted": 80262,
+        "Compile Error": 6304,
+        "Runtime Error": 5356,
+        "WA: Presentation Error": 37,
+        "Time Limit Exceeded": 5731,
+        "Memory Limit Exceeded": 91,
+        "Output Limit Exceeded": 11,
+        "Judge Not Available": 2
+      }
+    }
+  ]
+}

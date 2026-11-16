@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["files", "source_with_dependencies"],
+  "properties": {
+    "files": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "source_with_dependencies": {"type": "string", "minLength": 1}
+  }
+}

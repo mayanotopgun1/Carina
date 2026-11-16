@@ -1,0 +1,14 @@
+case_id: s349071908
+problem_id: p02712
+row: 31521
+function: solve
+original_run: run6
+
+[原始整份提交的数据集标签]
+dataset_correctness: false（原始整份提交评测未通过）
+dataset_status: Wrong Answer
+
+[本次验证记录]
+verification_outcome: proved（已证明本次提交的验证目标）
+proof_scope: edited_verification_unit（手改后的验证文件）
+input_modified: true（验证文件与生成版本不同）

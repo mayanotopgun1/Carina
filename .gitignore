@@ -1,0 +1,37 @@
+# Local credentials and machine configuration
+.env
+.env.*
+!.env.example
+/.agents/
+/.aws/
+/.codex/
+/.frama-c/
+
+# Generated runs, model traces, caches and downloaded tools
+runs/
+.debug/
+.tools/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# External CodeNet payloads stay local; source descriptions remain tracked
+/dataset/CodeNet_Rust/records.jsonl
+/dataset/CodeNet_Rust/metadata.csv
+/dataset/data/
+
+# Compiled outputs and editor backup files
+a.out
+*.o
+*.obj
+*.so
+*.dll
+*.exe
+*.bak
+*.swp
+*.swo
+*~
+/dataset/AerospaceToySystem/make/list_upd.lst

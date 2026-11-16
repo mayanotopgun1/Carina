@@ -1,0 +1,6 @@
+【总结】
+把选定的依赖内容加入目标函数，生成依赖完整的 C 源单元。
+
+【要求】
+1. 输入：本轮 JSON 的 `task.function`（含原函数源码）、`task.round1.files` 和 `task.dependency_files`（含对应路径及文件内容）。
+2. 输出：JSON 对象 `{"files": [...], "source_with_dependencies": "..."}`；保留原函数逻辑，只使用所给文件中的必要内容补全编译上下文。

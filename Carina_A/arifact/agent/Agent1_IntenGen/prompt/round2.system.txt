@@ -1,0 +1,7 @@
+【总结】
+在 Round1 的自然语言意图上补充其中每个功能概念对应的源码变量。
+
+【要求】
+1. 输入：本轮 JSON 的 `task.function` 和 `task.round1.intent`。`task.function` 是本轮要处理的函数，`task.round1.intent` 是上一轮已经生成的意图。
+2. 输出：一个 JSON 对象，包含 `intent` 和 `variable_mapping`。`intent` 必须逐字保留 `task.round1.intent`，`variable_mapping` 列出意图中的功能概念及其对应的源码变量。
+3. `variable_mapping` 的每一项包含 `concept` 和 `variable`。

@@ -1,0 +1,59 @@
+{
+  "tool": "Carina_B",
+  "sample_id": "s349071908",
+  "row": 31521,
+  "verification": {
+    "unit": "/home/laix/allStudy/Study0907/Carina_B/runs/run6/agent3/verification.rs",
+    "log": "/home/laix/allStudy/Study0907/Carina_B/runs/run6/agent3/verification.log",
+    "proof_scope": "edited_verification_unit",
+    "program_proved": false,
+    "proven": true,
+    "counts": {
+      "verified": 1,
+      "proved": 1,
+      "errors": 0,
+      "total": 1
+    },
+    "status": "proved",
+    "execution_status": "complete",
+    "verification_outcome": "proved",
+    "reason": "Verus 已证明本次提交的验证目标；整程序需求是否成立仍取决于合约覆盖范围",
+    "command": [
+      "/home/laix/allStudy/Study0907/Carina_B/.tools/verus",
+      "/home/laix/allStudy/Study0907/Carina_B/runs/run6/agent3/verification.rs",
+      "--crate-type",
+      "lib"
+    ],
+    "returncode": 0,
+    "duration_seconds": 0.921353,
+    "whole_program_requirement_proved": false,
+    "scope": "edited_verification_unit",
+    "target_function": "solve",
+    "input_modified": true,
+    "input_sha256": "fb7e1efbc61a708fb684443a565531f8d188c6e90b392bd645d7eaf5ec238875",
+    "repair": {
+      "situation": "S2",
+      "decision": "agent3/repair_S2.json",
+      "applied": true
+    }
+  },
+  "dataset_baseline": {
+    "correctness": false,
+    "s_id": "s349071908",
+    "p_id": "p02712",
+    "status": "Wrong Answer"
+  },
+  "artifacts": {
+    "requirement": "agent1/requirement.md",
+    "req_json": "agent1/req.json",
+    "verification_source": "agent3/verification.rs",
+    "verification_log": "agent3/verification.log",
+    "repair_decision": "agent3/repair_S2.json",
+    "initial_verification_log": "agent2/verification.log",
+    "generated_specification": "agent2/spec.json"
+  },
+  "all_paths_correct": null,
+  "target_function": "solve",
+  "run_status": "complete",
+  "last_stage": "verify"
+}

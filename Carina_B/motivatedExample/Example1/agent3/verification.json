@@ -1,0 +1,35 @@
+{
+  "unit": "/home/laix/allStudy/Study0907/Carina_B/runs/run6/agent3/verification.rs",
+  "log": "/home/laix/allStudy/Study0907/Carina_B/runs/run6/agent3/verification.log",
+  "proof_scope": "edited_verification_unit",
+  "program_proved": false,
+  "proven": true,
+  "counts": {
+    "verified": 1,
+    "proved": 1,
+    "errors": 0,
+    "total": 1
+  },
+  "status": "proved",
+  "execution_status": "complete",
+  "verification_outcome": "proved",
+  "reason": "Verus 已证明本次提交的验证目标；整程序需求是否成立仍取决于合约覆盖范围",
+  "command": [
+    "/home/laix/allStudy/Study0907/Carina_B/.tools/verus",
+    "/home/laix/allStudy/Study0907/Carina_B/runs/run6/agent3/verification.rs",
+    "--crate-type",
+    "lib"
+  ],
+  "returncode": 0,
+  "duration_seconds": 0.921353,
+  "whole_program_requirement_proved": false,
+  "scope": "edited_verification_unit",
+  "target_function": "solve",
+  "input_modified": true,
+  "input_sha256": "fb7e1efbc61a708fb684443a565531f8d188c6e90b392bd645d7eaf5ec238875",
+  "repair": {
+    "situation": "S2",
+    "decision": "agent3/repair_S2.json",
+    "applied": true
+  }
+}

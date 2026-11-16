@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["requirement"],
+  "properties": {
+    "requirement": {"type": "string", "minLength": 1, "description": "按 1.、2.、3. 逐行编号的原子需求，每条表达一个独立要求。"}
+  }
+}

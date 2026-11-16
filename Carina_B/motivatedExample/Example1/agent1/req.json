@@ -1,0 +1,76 @@
+{
+  "sample_id": "s349071908",
+  "original_requirement": "Score : 200 points\n\nProblem Statement\n\nLet us define the FizzBuzz sequence a_1,a_2,... as follows:\n\n- If both 3 and 5 divides i, a_i=\\mbox{FizzBuzz}.\n\n- If the above does not hold but 3 divides i, a_i=\\mbox{Fizz}.\n\n- If none of the above holds but 5 divides i, a_i=\\mbox{Buzz}.\n\n- If none of the above holds, a_i=i.\n\nFind the sum of all numbers among the first N terms of the FizzBuzz sequence.\n\nConstraints\n\n- 1 \\leq N \\leq 10^6\n\nInput\n\nInput is given from Standard Input in the following format:\n\nN\n\nOutput\n\nPrint the sum of all numbers among the first N terms of the FizzBuzz sequence.\n\nSample Input 1\n\n15\n\nSample Output 1\n\n60\n\nThe first 15 terms of the FizzBuzz sequence are:\n\n1,2,\\mbox{Fizz},4,\\mbox{Buzz},\\mbox{Fizz},7,8,\\mbox{Fizz},\\mbox{Buzz},11,\\mbox{Fizz},13,14,\\mbox{FizzBuzz}\n\nAmong them, numbers are 1,2,4,7,8,11,13,14, and the sum of them is 60.\n\nSample Input 2\n\n1000000\n\nSample Output 2\n\n266666333332\n\nWatch out for overflow.",
+  "requirement": "1. 若 i 同时被 3 和 5 整除，则 FizzBuzz 序列第 i 项 a_i 为 FizzBuzz（非数值项）。\n2. 若 i 不被 3 和 5 同时整除但被 3 整除，则 a_i 为 Fizz（非数值项）。\n3. 若 i 不同时满足上述条件但被 5 整除，则 a_i 为 Buzz（非数值项）。\n4. 若 i 不满足上述任何条件，则 a_i = i。\n5. 给定 N，求 FizzBuzz 序列前 N 项中所有数值项的数值之和，非数值项不计入。\n6. 输入从标准输入给出，格式为一行整数 N。\n7. 约束条件为 1 ≤ N ≤ 10^6。\n8. 将所求之和输出到标准输出。\n9. 结果可能超出 32 位整数范围，计算时需避免整数溢出。",
+  "functions": [
+    {
+      "name": "main",
+      "signature": "fn main()",
+      "description": "程序入口，读取输入 N，调用 solve 计算并输出结果。",
+      "variable_mapping": [
+        {
+          "concept": "输入 N",
+          "binding": "input() 的返回值（u64），作为 solve 的实参"
+        },
+        {
+          "concept": "将所求之和输出到标准输出",
+          "binding": "println! 输出 solve(input()) 的返回值（u64）"
+        }
+      ]
+    },
+    {
+      "name": "input",
+      "signature": "fn input() -> u64",
+      "description": "从标准输入读取一行，解析为 u64 并返回。",
+      "variable_mapping": [
+        {
+          "concept": "输入从标准输入给出，格式为一行整数 N",
+          "binding": "局部变量 buf: String 保存读入行；buf.parse::<u64>() 的结果 n: u64 作为返回值"
+        },
+        {
+          "concept": "N",
+          "binding": "返回值 n: u64"
+        }
+      ]
+    },
+    {
+      "name": "solve",
+      "signature": "fn solve(n: u64) -> u64",
+      "description": "根据 N 计算 FizzBuzz 序列前 N 项中数值项的数值之和。",
+      "variable_mapping": [
+        {
+          "concept": "N（前 N 项的项数）",
+          "binding": "参数 n: u64（solve 局部作用域）"
+        },
+        {
+          "concept": "第 i 项 a_i 为 FizzBuzz（i 同时被 3 和 5 整除）",
+          "binding": "局部变量 sum_15: u64 及其计算中的 n/15"
+        },
+        {
+          "concept": "第 i 项 a_i 为 Fizz（不被 15 整除但被 3 整除）",
+          "binding": "局部变量 sum_3: u64 及其计算中的 n/3"
+        },
+        {
+          "concept": "第 i 项 a_i 为 Buzz（不被 15 或 3 整除但被 5 整除）",
+          "binding": "局部变量 sum_5: u64 及其计算中的 n/5"
+        },
+        {
+          "concept": "第 i 项 a_i = i（数值项）",
+          "binding": "局部变量 all_sum: u64（表达式 n*(n-1)/2）"
+        },
+        {
+          "concept": "前 N 项中所有数值项的数值之和",
+          "binding": "返回值表达式 all_sum - (sum_3 + sum_5 - sum_15)（u64）"
+        },
+        {
+          "concept": "非数值项不计入",
+          "binding": "从 all_sum 中扣除 sum_3、sum_5 并加回 sum_15 的表达式"
+        },
+        {
+          "concept": "结果可能超出 32 位整数范围，需避免整数溢出",
+          "binding": "参数、局部变量及返回类型均为 u64"
+        }
+      ]
+    }
+  ]
+}
