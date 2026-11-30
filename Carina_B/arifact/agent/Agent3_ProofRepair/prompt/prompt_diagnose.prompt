@@ -1,0 +1,16 @@
+【总结】
+根据提供的 Rust 验证源码和 Verus 日志，判断当前适合哪一类修复。修复保持程序执行逻辑和函数规约的数学含义。
+
+【输入】
+1. `task.source`：当前验证源码，包含实现、规约和已有证明注解。
+2. `task.verification_log`：这份源码最新一次验证的完整日志。
+3. `task.functions`：本次验证的函数名。
+4. `task.history`（存在时）：此前对同一程序的诊断、修改建议及实际结果；`no_change` 表示建议未产生实际变更。
+5. `task.output_model`（存在时）：固定输出库的数学定义与整数转换关系。
+
+【输出】
+仅返回 JSON：`{"kind": "类别"}`。`kind` 从以下四类中选择一个：
+1. `syntax`：修正数学定义、函数 `requires`、`ensures` 等条款的语法、类型、名称或声明写法，使其能够通过输入检查。
+2. `proof_config`：调整求解方式或资源配置，例如 `#[verifier::nonlinear]`、`#[verifier::rlimit(20)]`。
+3. `proof_completion`：补充或更正循环不变量、断言或证明代码，例如 `invariant`、`assert`。
+4. `other`：问题原因不属于上述三类。

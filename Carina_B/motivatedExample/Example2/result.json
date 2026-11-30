@@ -1,0 +1,65 @@
+{
+  "tool": "Carina_B",
+  "sample_id": "s881500189",
+  "row": 31465,
+  "verification": {
+    "unit": "/home/laix/allStudy/Study0907/Carina_B/runs/run1/agent2/verification.rs",
+    "log": "/home/laix/allStudy/Study0907/Carina_B/runs/run1/agent2/verification.log",
+    "proof_scope": "edited_verification_unit",
+    "program_proved": false,
+    "proven": true,
+    "counts": {
+      "verified": 4,
+      "proved": 4,
+      "errors": 0,
+      "total": 4
+    },
+    "status": "proved",
+    "execution_status": "complete",
+    "verification_outcome": "proved",
+    "reason": "Verus 已证明本次提交的验证目标；整程序需求是否成立仍取决于合约覆盖范围",
+    "command": [
+      "/home/laix/allStudy/Study0907/Carina_B/.tools/verus",
+      "/home/laix/allStudy/Study0907/Carina_B/runs/run1/agent2/verification.rs",
+      "--crate-type",
+      "lib"
+    ],
+    "returncode": 0,
+    "duration_seconds": 1.171106,
+    "input_sha256": "0eef103137d461187322a0f22e552a33b1b796ba14ddc36fd0438be8354b8be5",
+    "input_modified": true,
+    "spec_sync": {
+      "source": "agent2/verification.rs",
+      "source_sha256": "0eef103137d461187322a0f22e552a33b1b796ba14ddc36fd0438be8354b8be5",
+      "status": "synchronized",
+      "changed": false,
+      "specification": "agent2/spec_round2.json",
+      "abstract_specification": "agent2/spec_round1.json",
+      "generated_specification": ".debug/spec_sync/generated_spec_round2.json",
+      "generated_abstract_specification": ".debug/spec_sync/generated_spec_round1.json"
+    },
+    "scope": "edited_verification_unit",
+    "whole_program_requirement_proved": false,
+    "target_function": "solve"
+  },
+  "dataset_baseline": {
+    "correctness": false,
+    "s_id": "s881500189",
+    "p_id": "p02712",
+    "status": "Wrong Answer"
+  },
+  "artifacts": {
+    "requirement": "agent1/requirement.md",
+    "req_json": "agent1/req.json",
+    "specification": "agent2/spec_round2.json",
+    "verification_source": "agent2/verification.rs",
+    "verification_log": "agent2/verification.log",
+    "generated_specification": ".debug/spec_sync/generated_spec_round2.json",
+    "translated_requirement": "agent4/requirement.md",
+    "translated_req_json": "agent4/req.json"
+  },
+  "all_paths_correct": null,
+  "target_function": "solve",
+  "run_status": "partial",
+  "last_stage": "agent4"
+}

@@ -142,6 +142,39 @@ class ProofAnnotationTests(unittest.TestCase):
         self.assertEqual(current_annotations(replayed), current_annotations(patched))
         self.assertEqual(strip_annotations(replayed), reformatted)
 
+    def test_general_statement_boundaries_cover_assignments_calls_branches_and_tail_expressions(self):
+        source = (
+            'verus! {\n'
+            'fn solve(l: i64) -> (result: i64)\n'
+            'requires 1 <= l <= 1000,\n'
+            '{\n'
+            '    let mut a = l / 3;\n'
+            '    a += 1;\n'
+            '    if a > 0 { a = a - 1; }\n'
+            '    match a { 0 => {}, _ => {} }\n'
+            '    a * a * a\n'
+            '}\n'
+            '}\n'
+        )
+        sites = discover_sites(source, ['solve'])
+        stmt_contexts = [site['context'] for site in sites if '.stmt' in site['id']]
+        self.assertEqual(stmt_contexts, [
+            'let mut a = l / 3;',
+            'a += 1;',
+            'if a > 0 { a = a - 1; }',
+            'a = a - 1;',
+            'match a { 0 => {}, _ => {} }',
+            'a * a * a',
+        ])
+        tail_site = next(site for site in sites if site['context'] == 'a * a * a')
+        annotated = apply_annotations(
+            source,
+            self.patch(tail_site['id'], 'proof', 'assert(0 <= a && a <= 333);'),
+            ['solve'],
+        )
+        self.assertIn('a * a * a', annotated.split('/* carina-ps3-end */\n', 1)[1])
+        self.assertEqual(strip_annotations(annotated), source)
+
     def test_only_registered_locations_and_matching_kinds_are_accepted(self):
         source = self.source()
         for decision in (self.patch('solve.arbitrary'), self.patch(kind='proof'),
@@ -166,11 +199,26 @@ class ProofAnnotationTests(unittest.TestCase):
             ('proof', 'assert(true); // carina-ps3-end'),
             ('proof', 'assert({ i = 0; true });'),
             ('proof', 'proof { evil_macro!(); }'),
+            ('invariant', 'invariant arbitrary_macro![i],'),
+            ('proof', 'proof { other::arbitrary_macro! { } }'),
+            ('proof', 'proof { macro_rules! replacement { () => {} } }'),
         ]
         for kind, text in texts:
             site = 'solve.loop1' if kind == 'invariant' else 'solve.entry'
             with self.subTest(text=text), self.assertRaises(ValueError):
                 apply_annotations(self.source(), self.patch(site, kind, text), ['solve'])
+
+    def test_unary_negation_after_clause_and_control_flow_keywords(self):
+        source = self.source()
+        for site, kind, text in (
+            ('solve.loop1', 'invariant', 'invariant\n    !first(i) ==> !second(i),'),
+            ('solve.loop1', 'invariant', 'invariant !(i > n),'),
+            ('solve.entry', 'proof', 'proof { if !(n > 10) { assert(n <= 10); } }'),
+        ):
+            with self.subTest(text=text):
+                patched = apply_annotations(source, self.patch(site, kind, text), ['solve'])
+                self.assertIn(text, patched)
+                self.assertEqual(strip_annotations(patched), source)
 
     def test_proof_blocks_and_assert_by_fragments(self):
         for text in ('assert(n <= 10);', 'proof { assert(n <= 10); }',
@@ -239,6 +287,29 @@ class ProofAnnotationTests(unittest.TestCase):
             second = verifier.verify(candidate, root / 'after')
             self.assertEqual(second['status'], 'proved', second)
             self.assertEqual(strip_annotations(candidate.read_text()), source)
+
+    def test_while_loop_followed_by_lifted_output_block_locates_loop_head_correctly(self):
+        source = (
+            'fn solve(mut n: u64) {\n'
+            '    let mut ans = 0;\n'
+            '    while n > 0 {\n'
+            '        ans += n / 10;\n'
+            '        n /= 5;\n'
+            '    }\n'
+            '    {\n'
+            '        let _tmp = ans;\n'
+            '    }\n'
+            '}\n'
+        )
+        annotated = apply_annotations(
+            source,
+            {'reason': 'Add loop decreases.', 'annotations': [
+                {'site': 'solve.loop1', 'kind': 'invariant', 'text': 'decreases n,'}
+            ]},
+            ['solve'],
+        )
+        self.assertLess(annotated.index('decreases n,'), annotated.index('ans += n / 10;'))
+        self.assertGreater(annotated.index('decreases n,'), annotated.index('while n > 0'))
 
 
 if __name__ == '__main__':

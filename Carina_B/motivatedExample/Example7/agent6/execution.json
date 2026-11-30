@@ -1,0 +1,86 @@
+{
+  "sample_id": "s718255614",
+  "outcome": "counterexample_found",
+  "mode": "stdin_stdout",
+  "reason": "共发现 4/4 条反例，实锤存在需求—实现不一致",
+  "summary": {
+    "total": 4,
+    "passed": 0,
+    "counterexamples": 4,
+    "compile_errors": 0
+  },
+  "results": [
+    {
+      "id": "T1",
+      "diff_id": "D1",
+      "purpose": "L=1 时实数除法结果 1/3 与整数除法 0 明显不同，验证是否错误输出 0。",
+      "stdin": "1\n",
+      "oracle": {
+        "kind": "float_tol",
+        "expected": "0.037037037037037",
+        "abs_tol": 1e-06,
+        "rel_tol": 1e-06
+      },
+      "status": "counterexample",
+      "passed": false,
+      "returncode": 0,
+      "stdout": "0\n",
+      "stderr": "",
+      "detail": "实数误差超限：预期 0.037037037037037，实际 0.0 （abs_err=3.704e-02 > 1.0e-06 且 rel_err=1.000e+00 > 1.0e-06）"
+    },
+    {
+      "id": "T2",
+      "diff_id": "D1",
+      "purpose": "L=4 时正确体积为 (4/3)^3≈2.37037，整数除法会错误得到 1。",
+      "stdin": "4\n",
+      "oracle": {
+        "kind": "float_tol",
+        "expected": "2.37037037037037",
+        "abs_tol": 1e-06,
+        "rel_tol": 1e-06
+      },
+      "status": "counterexample",
+      "passed": false,
+      "returncode": 0,
+      "stdout": "1\n",
+      "stderr": "",
+      "detail": "实数误差超限：预期 2.37037037037037，实际 1.0 （abs_err=1.370e+00 > 1.0e-06 且 rel_err=5.781e-01 > 1.0e-06）"
+    },
+    {
+      "id": "T3",
+      "diff_id": "D1",
+      "purpose": "L=5 时正确体积为 (5/3)^3≈4.62963，整数除法会错误得到 1。",
+      "stdin": "5\n",
+      "oracle": {
+        "kind": "float_tol",
+        "expected": "4.62962962962963",
+        "abs_tol": 1e-06,
+        "rel_tol": 1e-06
+      },
+      "status": "counterexample",
+      "passed": false,
+      "returncode": 0,
+      "stdout": "1\n",
+      "stderr": "",
+      "detail": "实数误差超限：预期 4.62962962962963，实际 1.0 （abs_err=3.630e+00 > 1.0e-06 且 rel_err=7.840e-01 > 1.0e-06）"
+    },
+    {
+      "id": "T4",
+      "diff_id": "D1",
+      "purpose": "L=1000 时正确体积为 (1000/3)^3≈37037037.037，整数除法会错误得到 333^3=36926037。",
+      "stdin": "1000\n",
+      "oracle": {
+        "kind": "float_tol",
+        "expected": "37037037.037037037",
+        "abs_tol": 1e-06,
+        "rel_tol": 1e-06
+      },
+      "status": "counterexample",
+      "passed": false,
+      "returncode": 0,
+      "stdout": "36926037\n",
+      "stderr": "",
+      "detail": "实数误差超限：预期 37037037.03703704，实际 36926037.0 （abs_err=1.110e+05 > 1.0e-06 且 rel_err=2.997e-03 > 1.0e-06）"
+    }
+  ]
+}

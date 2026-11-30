@@ -1,0 +1,63 @@
+{
+  "unit": "/home/laix/allStudy/Study0907/Carina_B/runs/run16/agent3/EX1/round2/verification.rs",
+  "log": "/home/laix/allStudy/Study0907/Carina_B/runs/run16/agent3/EX1/round2/verification.log",
+  "proof_scope": "cheat_contracts",
+  "program_proved": false,
+  "proven": true,
+  "counts": {
+    "verified": 1,
+    "proved": 1,
+    "errors": 0,
+    "total": 1
+  },
+  "status": "proved",
+  "execution_status": "complete",
+  "verification_outcome": "proved",
+  "reason": "Verus 已证明本次提交的验证目标；整程序需求是否成立仍取决于合约覆盖范围",
+  "command": [
+    "/home/laix/allStudy/Study0907/Carina_B/.tools/verus",
+    "/home/laix/allStudy/Study0907/Carina_B/runs/run16/agent3/EX1/round2/verification.rs",
+    "--crate-type",
+    "lib"
+  ],
+  "returncode": 0,
+  "duration_seconds": 0.835586,
+  "contracted_functions": [
+    "solve"
+  ],
+  "scope": "generated_function_contracts",
+  "target_function": "solve",
+  "source_lines": {
+    "start": 7,
+    "end": 21
+  },
+  "input_modified": false,
+  "binding_coverage": {
+    "complete": true,
+    "all_goals_covered": true,
+    "scope": "selected_function_goals",
+    "bound": {
+      "contract": [
+        "solve"
+      ]
+    },
+    "unbound": [],
+    "outside_scope": [],
+    "excluded": [],
+    "reason": ""
+  },
+  "input_sha256": "38a53e52bebb24cd28ce210fce64c11e066f6f887d265aba22a1222b021131f5",
+  "verification_mode": "cheat",
+  "cheat_mode": true,
+  "requirements_fidelity": false,
+  "whole_program_requirement_proved": false,
+  "cheat": {
+    "strategy": "EX1",
+    "label": "作弊修复",
+    "iterations": 2,
+    "max_iterations": 3,
+    "applied": true,
+    "decision": "agent3/EX1/round2/repair_EX1.json",
+    "stop_reason": "proved"
+  }
+}

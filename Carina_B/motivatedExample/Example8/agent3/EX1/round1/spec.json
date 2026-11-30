@@ -1,0 +1,73 @@
+{
+  "functions": [
+    {
+      "name": "solve",
+      "spec": "pub open spec fn c_pairs(c_count: int) -> int {\n    c_count / 2\n}\n\npub open spec fn feasible_group_count(s_count: int, c_count: int, groups: int) -> bool {\n    exists|conversions: int|\n        0 <= conversions &&\n        conversions <= c_count / 2 &&\n        groups <= s_count + conversions &&\n        2 * groups <= c_count - 2 * conversions\n}\n\npub open spec fn max_scc_groups(s_count: int, c_count: int) -> int {\n    if c_count <= 1 {\n        0\n    } else if s_count * 2 >= c_count {\n        c_count / 2\n    } else {\n        s_count + (c_count - s_count * 2) / 4\n    }\n}",
+      "contract": "requires\n    (s as int) >= 1 &&\n    (s as int) <= 1000000000000 &&\n    (c as int) >= 1 &&\n    (c as int) <= 1000000000000,\nensures\n    (result as int) == _carina_spec_solve::max_scc_groups((s as int), (c as int)),\n    (result as int) >= 0",
+      "attributes": [],
+      "concept_mapping": [
+        {
+          "concept": "初始拥有的 S 形块数量",
+          "spec_symbols": [
+            "initial_s_count"
+          ]
+        },
+        {
+          "concept": "初始拥有的 c 形块数量",
+          "spec_symbols": [
+            "initial_c_count"
+          ]
+        },
+        {
+          "concept": "最大可形成的 Scc 组数量",
+          "spec_symbols": [
+            "max_scc_groups_count"
+          ]
+        }
+      ],
+      "binding": {
+        "bindings": [
+          {
+            "symbol": "initial_s_count",
+            "expression": "s as int"
+          },
+          {
+            "symbol": "initial_c_count",
+            "expression": "c as int"
+          },
+          {
+            "symbol": "max_scc_groups_count",
+            "expression": "result as int"
+          }
+        ],
+        "locations": [],
+        "excluded": []
+      },
+      "annotations": [],
+      "goals": [
+        {
+          "target": "contract",
+          "kind": "contract",
+          "template": "requires\n    {{initial_s_count}} >= 1 &&\n    {{initial_s_count}} <= 1000000000000 &&\n    {{initial_c_count}} >= 1 &&\n    {{initial_c_count}} <= 1000000000000;\nensures\n    {{max_scc_groups_count}} == {{spec}}::max_scc_groups({{initial_s_count}}, {{initial_c_count}}),\n    {{max_scc_groups_count}} >= 0,",
+          "status": "bound"
+        }
+      ],
+      "excluded": [],
+      "unbound": []
+    }
+  ],
+  "binding_coverage": {
+    "complete": true,
+    "all_goals_covered": true,
+    "scope": "selected_function_goals",
+    "bound": {
+      "contract": [
+        "solve"
+      ]
+    },
+    "unbound": [],
+    "outside_scope": [],
+    "excluded": [],
+    "reason": ""
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "unit": "/home/laix/allStudy/Study0907/Carina_B/runs/run4/agent2/verification.rs",
+  "log": "/home/laix/allStudy/Study0907/Carina_B/runs/run4/agent2/verification.log",
+  "proof_scope": "edited_verification_unit",
+  "program_proved": false,
+  "proven": true,
+  "counts": {
+    "verified": 1,
+    "proved": 1,
+    "errors": 0,
+    "total": 1
+  },
+  "status": "proved",
+  "execution_status": "complete",
+  "verification_outcome": "proved",
+  "reason": "Verus 已证明本次提交的验证目标；整程序需求是否成立仍取决于合约覆盖范围",
+  "command": [
+    "/home/laix/allStudy/Study0907/Carina_B/.tools/verus",
+    "/home/laix/allStudy/Study0907/Carina_B/runs/run4/agent2/verification.rs",
+    "--crate-type",
+    "lib"
+  ],
+  "returncode": 0,
+  "duration_seconds": 0.890227,
+  "input_sha256": "5a8b4fc85efdb6f0aa1a928bf07bff859348db2b17e5c3d47045f167d66dd1cb",
+  "input_modified": true,
+  "spec_sync": {
+    "source": "agent2/verification.rs",
+    "source_sha256": "5a8b4fc85efdb6f0aa1a928bf07bff859348db2b17e5c3d47045f167d66dd1cb",
+    "status": "synchronized",
+    "changed": true,
+    "specification": "agent2/spec_round2.json",
+    "abstract_specification": "agent2/spec_round1.json",
+    "generated_specification": ".debug/spec_sync/generated_spec_round2.json",
+    "generated_abstract_specification": ".debug/spec_sync/generated_spec_round1.json"
+  },
+  "scope": "edited_verification_unit",
+  "whole_program_requirement_proved": false,
+  "target_function": "solve",
+  "cheat": {
+    "enabled": true,
+    "entered": false,
+    "iterations": 0,
+    "max_iterations": 2,
+    "stop_reason": "normal_proved"
+  }
+}

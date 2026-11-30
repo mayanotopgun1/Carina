@@ -9,6 +9,7 @@ from unittest.mock import PropertyMock, patch
 from urllib.error import HTTPError
 
 from Carina_B.carina_b import llm
+from Carina_B.carina_b.config import RunConfig, config_scope
 
 
 SCHEMA = {"type": "object", "properties": {"answer": {"type": "string"}},
@@ -39,6 +40,9 @@ def http_error(code, message):
 
 class DMXBackendTests(unittest.TestCase):
     def setUp(self):
+        settings = config_scope(RunConfig())
+        settings.__enter__()
+        self.addCleanup(settings.__exit__, None, None, None)
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
@@ -55,7 +59,7 @@ class DMXBackendTests(unittest.TestCase):
 
     def client(self, **kwargs):
         options = {"out_dir": self.root / "out", "backend": "dmx-deepseek",
-                   "key_loader": lambda: DMX_KEY, "retries": 0}
+                   "key_loader": lambda: DMX_KEY, "retries": 0, "reuse_cache": True}
         options.update(kwargs)
         return llm.LLMClient(**options)
 
@@ -87,7 +91,8 @@ class DMXBackendTests(unittest.TestCase):
         self.assertEqual(client.generation, {**direct.generation, "enable_thinking": True})
         self.assertNotIn("enable_thinking", direct.generation)
         self.assertEqual(client.generation, {
-            "temperature": 1, "max_tokens": 8192, "thinking": {"type": "enabled"},
+            "temperature": 1, "max_tokens": 32768, "thinking": {"type": "enabled"},
+            "reasoning_effort": "high",
             "enable_thinking": True, "response_format": {"type": "json_object"},
         })
         self.assertEqual(body["thinking"], {"type": "enabled"})
@@ -322,7 +327,7 @@ class DMXBackendTests(unittest.TestCase):
             self.assertEqual(request.get_header("Authorization"), "Bearer " + DMX_KEY)
             self.assertEqual(body["thinking"], {"type": "disabled"})
             self.assertIs(body["enable_thinking"], False)
-            self.assertEqual(body["max_tokens"], 8192)
+            self.assertEqual(body["max_tokens"], 32768)
         self.assertEqual(self.traces()[-1]["attempt"], 2)
 
 

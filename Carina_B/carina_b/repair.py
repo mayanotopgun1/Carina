@@ -9,9 +9,12 @@ from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
 
 from .inventory import mask_source
+from .output_support import materialize_output_support
+from .repair_diagnostics import diagnostic_gate
+from .repair_context import CONTEXT_RESOURCES
 from .source_merge import RepairConflict, merge_verification_source
 from .storage import checkpoint, write_json
-from .strategies import (PROOF_CONFIG, SPEC_CORRECTION, PROOF_COMPLETION,
+from .strategies import (PROOF_CONFIG, SPEC_CORRECTION, PROOF_COMPLETION, OTHER,
                          strategy_name)
 from .verifier import (SourceError, classify_verification, compose_verus,
                        validate_function_attributes)
@@ -20,32 +23,8 @@ logger = logging.getLogger(__name__)
 RESOURCES = Path(__file__).resolve().parents[1] / 'arifact/agent/Agent3_ProofRepair/prompt'
 
 
-def repair_situation(result: Mapping[str, Any], source: str = '', previous=None,
-                     excluded=(), diagnostic: str = ''):
-    """Select the owner of the failing material, then a useful proof strategy."""
-    if result.get('execution_status') == 'error':
-        return None
-    status = result.get('status')
-    feedback = diagnostic + '\n' + str(result.get('reason', ''))
-    if status == 'spec_error':
-        missing_loop_proof = re.search(r'loop must have a [`\'"]?decreases|'
-                                       r'loop[^\n]*(?:invariant|decreases)[^\n]*(?:missing|required)',
-                                       feedback, re.I)
-        candidates = [PROOF_COMPLETION if previous == PROOF_COMPLETION or missing_loop_proof
-                      else SPEC_CORRECTION]
-    elif status == 'unproved':
-        resources = re.search(r'resource limit|rlimit|timed? out|timeout|resource budget',
-                              feedback, re.I)
-        try:
-            loops = bool(re.search(r'\b(?:for|while|loop)\b', mask_source(source)))
-        except SourceError:
-            loops = False
-        prefer_completion = not resources and (loops or previous == PROOF_CONFIG)
-        candidates = ([PROOF_COMPLETION, PROOF_CONFIG] if prefer_completion
-                      else [PROOF_CONFIG, PROOF_COMPLETION])
-    else:
-        return None
-    return next((strategy for strategy in candidates if strategy not in excluded), None)
+REPAIR_KINDS = {'syntax': SPEC_CORRECTION, 'proof_config': PROOF_CONFIG,
+                'proof_completion': PROOF_COMPLETION, 'other': OTHER}
 
 
 def merge_proof_attributes(specification: Mapping[str, Any], decision: Mapping[str, Any]) -> Dict[str, Any]:
@@ -103,8 +82,8 @@ def repair_once(out: Path, code: Optional[str], specification: Mapping[str, Any]
 
 def run_repairs(out: Path, code: Optional[str], specification: Mapping[str, Any],
                 initial: Mapping[str, Any], verifier: Any, client: Any, function_id: str,
-                max_iterations: int = 3) -> Dict[str, Any]:
-    """Select normal repair strategies from the latest source and diagnostics.
+                max_iterations: int = 3, exclude_main: bool = False) -> Dict[str, Any]:
+    """Ask the model to classify the latest feedback, then request that repair.
 
     Round directories retain the exact source, model decision and verifier log.
     Top-level verification files are shortcuts to the last actual verification;
@@ -112,13 +91,13 @@ def run_repairs(out: Path, code: Optional[str], specification: Mapping[str, Any]
     """
     from Carina_B.arifact.agent.Agent3_ProofRepair.agent import (
         ProofRepairAgent, validate_repair, validate_syntax_repair,
-        validate_proof_completion)
+        validate_proof_completion, validate_diagnosis)
     from .proof_annotations import (apply_annotations, current_annotations,
                                     discover_sites, strip_annotations)
 
     if type(max_iterations) is not int or max_iterations < 0:
         raise ValueError('repair iterations must be a nonnegative integer')
-    if max_iterations == 0 or repair_situation(initial) is None:
+    if max_iterations == 0 or not diagnostic_gate(initial)['eligible']:
         return dict(initial)
 
     out = Path(out).resolve()
@@ -133,8 +112,7 @@ def run_repairs(out: Path, code: Optional[str], specification: Mapping[str, Any]
     result = dict(initial)
     applied = False
     last_decision = None
-    previous = None
-    excluded = set()
+    history = []
 
     def publish(repair):
         saved = {**result, 'repair': copy.deepcopy(repair)}
@@ -143,28 +121,51 @@ def run_repairs(out: Path, code: Optional[str], specification: Mapping[str, Any]
         return saved
 
     for iteration in range(1, max_iterations + 1):
-        situation = repair_situation(result, source, previous, excluded, log)
-        if situation is None:
-            return result
         round_directory = directory / ('round' + str(iteration))
         round_directory.mkdir(parents=True, exist_ok=True)
-        title = strategy_name(situation)
-        logger.warning('\033[1;31m[Agent3 修复第 %s/%s 轮 | %s %s]\033[0m',
-                       iteration, max_iterations, situation, title)
         repair = {'iterations': iteration, 'max_iterations': max_iterations,
-                  'situation': situation, 'label': title,
                   'applied': applied, 'last_applied': False}
         if last_decision is not None:
             repair['decision'] = last_decision
         try:
-            inputs = {'source': source, 'verification_log': log, 'functions': functions,
-                      'llm': identity, 'iteration': iteration}
             local_id = function_id + '__repair_' + str(iteration)
+            logger.info('Agent3 第 %s/%s 轮：根据当前代码和 Verus 日志进行修复分类',
+                        iteration, max_iterations)
+            diagnosis_path = round_directory / 'diagnosis.json'
+            diagnosis_inputs = {'source': source, 'verification_log': log,
+                                'functions': functions, 'llm': identity,
+                                'history': history, 'iteration': iteration}
+            diagnosis = checkpoint(
+                out, diagnosis_path, diagnosis_inputs,
+                lambda: agent.diagnose(source, log, functions, local_id, history=history),
+                [RESOURCES / 'prompt_diagnose.prompt', RESOURCES / 'schema_diagnose.json',
+                 *CONTEXT_RESOURCES])
+            validate_diagnosis(diagnosis)
+            repair['diagnosis'] = diagnosis_path.relative_to(out).as_posix()
+            situation = REPAIR_KINDS[diagnosis['kind']]
+            title = strategy_name(situation)
+            repair.update(situation=situation, label=title)
+            logger.warning('\033[1;31m[Agent3 修复第 %s/%s 轮 | %s %s]\033[0m',
+                           iteration, max_iterations, situation, title)
+            logger.info('分类结果：%s → %s %s', diagnosis['kind'], situation, title)
+            if situation == OTHER:
+                repair['stop_reason'] = 'other'
+                logger.info('PS4 其他：问题不属于前三类，本轮停止修复，保留最新 Verus 结果')
+                return publish(repair)
+            previous_attempt = None
+            if (history and history[-1]['diagnosis'] == diagnosis
+                    and history[-1]['outcome']['status'] == 'no_change'):
+                previous_attempt = {'strategy': situation, 'outcome': 'no_change',
+                                    'decision': history[-1]['decision']}
+            inputs = {'source': source, 'verification_log': log, 'functions': functions,
+                      'llm': identity, 'iteration': iteration, 'diagnosis': diagnosis}
+            if previous_attempt is not None:
+                inputs['previous_attempt'] = previous_attempt
             sites = None
             if situation == SPEC_CORRECTION:
                 inputs['specification'] = current_specification
                 operation = lambda: agent.situation2(source, log, functions, local_id,
-                                                      current_specification)
+                                                      current_specification, previous_attempt=previous_attempt)
                 validator = validate_syntax_repair
                 merge = merge_syntax_repair
             elif situation == PROOF_COMPLETION:
@@ -172,17 +173,19 @@ def run_repairs(out: Path, code: Optional[str], specification: Mapping[str, Any]
                 annotations = current_annotations(source)
                 inputs.update(sites=sites, annotations=annotations)
                 operation = lambda: agent.proof_completion(
-                    source, log, functions, local_id, sites, annotations)
+                    source, log, functions, local_id, sites, annotations,
+                    previous_attempt=previous_attempt)
                 validator = lambda decision, _functions: validate_proof_completion(decision, sites)
             else:
-                operation = lambda: agent.situation1(source, log, functions, local_id)
+                operation = lambda: agent.situation1(source, log, functions, local_id,
+                                                     previous_attempt=previous_attempt)
                 validator = validate_repair
                 merge = merge_proof_attributes
             decision_path = round_directory / ('repair_' + situation + '.json')
             decision = checkpoint(
                 out, decision_path, inputs, operation,
                 [RESOURCES / ('prompt_' + situation + '.prompt'),
-                 RESOURCES / ('schema_' + situation + '.json')],
+                 RESOURCES / ('schema_' + situation + '.json'), *CONTEXT_RESOURCES],
             )
             validator(decision, functions)
             last_decision = decision_path.relative_to(out).as_posix()
@@ -203,8 +206,8 @@ def run_repairs(out: Path, code: Optional[str], specification: Mapping[str, Any]
                 try:
                     owned = current_annotations(source)
                     repaired_base = merge_verification_source(
-                        compose_verus(code, current_specification), strip_annotations(source),
-                        compose_verus(code, repaired))
+                        compose_verus(code, current_specification, exclude_main=exclude_main), strip_annotations(source),
+                        compose_verus(code, repaired, exclude_main=exclude_main))
                     repaired_source = (apply_annotations(repaired_base,
                         {'reason': 'Retain the existing local proof annotations.', 'annotations': owned}, functions)
                         if owned else repaired_base)
@@ -213,18 +216,21 @@ def run_repairs(out: Path, code: Optional[str], specification: Mapping[str, Any]
                     logger.info('Agent3 修复与当前编辑冲突，保留最新验证结果：%s', exc)
                     return publish(repair)
             if repaired_source == source:
-                excluded.add(situation)
-                alternative = repair_situation(result, source, previous, excluded, log)
-                repair['stop_reason'] = ('no_change' if alternative is None else
-                                         'iteration_limit' if iteration == max_iterations else 'continue')
-                logger.info('Agent3 第 %s 轮 %s 未产生实际改动：%s', iteration, title, decision['reason'])
+                repair['stop_reason'] = 'no_change' if iteration == max_iterations else 'continue'
+                logger.info('Agent3 第 %s 轮 %s 未生成可应用补丁：%s', iteration, title, decision['reason'])
+                history.append({'diagnosis': copy.deepcopy(diagnosis),
+                                'decision': copy.deepcopy(decision),
+                                'outcome': {'status': 'no_change',
+                                            'reason': '建议未产生代码改动，未再次运行验证器。'}})
                 saved = publish(repair)
                 if repair['stop_reason'] == 'continue':
+                    logger.info('下一轮提供本次建议及未改动的实际结果，重新请求修复分类')
                     continue
                 return saved
             logger.info('Agent3 第 %s 轮已给出修复，开始 Verus 复验：%s',
                         iteration, decision['reason'])
             path = round_directory / 'verification.rs'
+            materialize_output_support(path, repaired_source)
             path.write_bytes(repaired_source.encode('utf-8'))
             if not initial.get('input_modified'):
                 write_json(round_directory / 'spec.json', repaired)
@@ -233,7 +239,8 @@ def run_repairs(out: Path, code: Optional[str], specification: Mapping[str, Any]
                 write_json(round_directory / 'annotations.json', {'annotations': proof_annotations})
             verified = classify_verification(verifier.verify(path, round_directory))
             for key in ('proof_scope', 'program_proved', 'whole_program_requirement_proved',
-                        'contracted_functions', 'scope', 'target_function', 'source_lines', 'input_modified'):
+                        'contracted_functions', 'scope', 'target_function', 'source_lines', 'input_modified',
+                        'output_trace', 'excluded_functions', 'verified_functions'):
                 if key in initial:
                     verified[key] = copy.deepcopy(initial[key])
             if not initial.get('input_modified'):
@@ -246,7 +253,7 @@ def run_repairs(out: Path, code: Optional[str], specification: Mapping[str, Any]
             # Publish only after a real verifier invocation has returned.
             applied = True
             repair.update(applied=True, last_applied=True)
-            if repair_situation(verified, repaired_source, situation) is None:
+            if not diagnostic_gate(verified)['eligible']:
                 repair['stop_reason'] = verified['status']
             elif iteration == max_iterations:
                 repair['stop_reason'] = 'iteration_limit'
@@ -254,6 +261,7 @@ def run_repairs(out: Path, code: Optional[str], specification: Mapping[str, Any]
                 repair['stop_reason'] = 'continue'
             result = {**verified, 'repair': copy.deepcopy(repair)}
             write_json(round_directory / 'verification.json', result)
+            materialize_output_support(directory / 'verification.rs', repaired_source)
             (directory / 'verification.rs').write_bytes(path.read_bytes())
             (directory / 'verification.log').write_bytes(log_bytes)
             if not initial.get('input_modified'):
@@ -266,8 +274,9 @@ def run_repairs(out: Path, code: Optional[str], specification: Mapping[str, Any]
             current_specification = repaired
             source = repaired_source
             log = log_bytes.decode('utf-8')
-            previous = situation
-            excluded.clear()
+            history.append({'diagnosis': copy.deepcopy(diagnosis),
+                            'decision': copy.deepcopy(decision),
+                            'outcome': {'status': verified['status'], 'reason': verified['reason']}})
             logger.info('Agent3 第 %s 轮复验结果：%s', iteration, verified['status'])
             if repair['stop_reason'] != 'continue':
                 return result

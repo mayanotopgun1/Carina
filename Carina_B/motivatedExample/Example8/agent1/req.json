@@ -1,0 +1,6 @@
+{
+  "sample_id": "s684778601",
+  "requirement": "1. 给定初始拥有的 S 形块数量 N 和 c 形块数量 M。\n2. 允许将任意两个 c 形块组合成一个 S 形块，且该组合操作可进行任意多次。\n3. 每个 Scc 组由恰好一个 S 形块和恰好两个 c 形块组成。\n4. 每个 S 形块或 c 形块在最终形成的 Scc 组中至多使用一次。\n5. 需要求出在允许进行 c 形块到 S 形块组合的前提下，最多能形成的 Scc 组数量。\n6. 输入从标准输入给出，格式为一行两个整数 N 和 M。\n7. 输入满足 1 ≤ N, M ≤ 10^{12}。\n8. 将最大可形成的 Scc 组数量作为整数输出到标准输出。",
+  "original_requirement": "Score : 300 points\n\nProblem Statement\n\nSnuke loves puzzles.\n\nToday, he is working on a puzzle using S- and c-shaped pieces. In this puzzle, you can combine two c-shaped pieces into one S-shaped piece, as shown in the figure below:\n\n [Image: 9b0bd546db9f28b4093d417b8f274124.png]\n\nSnuke decided to create as many Scc groups as possible by putting together one S-shaped piece and two c-shaped pieces.\n\nFind the maximum number of Scc groups that can be created when Snuke has N S-shaped pieces and M c-shaped pieces.\n\nConstraints\n\n- 1 ≤ N,M ≤ 10^{12}\n\nInput\n\nThe input is given from Standard Input in the following format:\n\nN M\n\nOutput\n\nPrint the answer.\n\nSample Input 1\n\n1 6\n\nSample Output 1\n\n2\n\nTwo Scc groups can be created as follows:\n\n- Combine two c-shaped pieces into one S-shaped piece\n\n- Create two Scc groups, each from one S-shaped piece and two c-shaped pieces\n\nSample Input 2\n\n12345 678901\n\nSample Output 2\n\n175897",
+  "correctness": true
+}

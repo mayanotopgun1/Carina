@@ -1,0 +1,106 @@
+{
+  "name": "list3",
+  "dataset": "dataset/CodeNet_Rust/records.jsonl",
+  "cases": [
+    {
+      "row": 27754,
+      "sample_id": "s236297253",
+      "problem_id": "p02693",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "区间内是否存在 K 的倍数",
+      "features": "三参数、整数除法边界条件、字符串返回值"
+    },
+    {
+      "row": 23616,
+      "sample_id": "s361873296",
+      "problem_id": "p02675",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "日语铅笔量词读音判定",
+      "features": "单参数、多分支条件、整数除法与取余"
+    },
+    {
+      "row": 89921,
+      "sample_id": "s608375323",
+      "problem_id": "p03284",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "均分饼干的最小数量差（位取反误用版）",
+      "features": "双参数、取余、按位取反运算"
+    },
+    {
+      "row": 33194,
+      "sample_id": "s212270070",
+      "problem_id": "p02719",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "反复绝对差的最小值（提前返回版）",
+      "features": "双参数、提前返回、取余与最小值"
+    },
+    {
+      "row": 24816,
+      "sample_id": "s221695935",
+      "problem_id": "p02681",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "注册 ID 末尾追加单字符校验",
+      "features": "字符串切片、长度边界、布尔返回值"
+    },
+    {
+      "row": 77152,
+      "sample_id": "s965612228",
+      "problem_id": "p03109",
+      "function": "serial",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "2019 年日期序列化比较",
+      "features": "三参数整数线性公式、日期建模"
+    },
+    {
+      "row": 89417,
+      "sample_id": "s670489057",
+      "problem_id": "p03281",
+      "function": "ncd",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "奇数的正约数个数统计",
+      "features": "单层循环、取余乘积条件、计数"
+    },
+    {
+      "row": 29255,
+      "sample_id": "s065026441",
+      "problem_id": "p02700",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "怪兽回合制对战胜负判定",
+      "features": "单层循环、无符号整数减法与终止条件"
+    },
+    {
+      "row": 103760,
+      "sample_id": "s372317592",
+      "problem_id": "p03478",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "数位和在指定区间内的整数求和",
+      "features": "单层循环、u16 累加、数位和过滤"
+    },
+    {
+      "row": 54963,
+      "sample_id": "s988103765",
+      "problem_id": "p02910",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "踢踏舞步法合法性判定",
+      "features": "单层循环、奇偶下标字符检查、布尔返回值"
+    }
+  ]
+}

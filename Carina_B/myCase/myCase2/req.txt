@@ -1,0 +1,1 @@
+Given an integer array, find the maximum product of any non-empty contiguous subarray.

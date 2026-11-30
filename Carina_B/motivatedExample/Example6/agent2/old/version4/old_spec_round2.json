@@ -1,0 +1,30 @@
+{
+  "functions": [
+    {
+      "name": "solve",
+      "spec": "pub open spec fn valid_input(n: int) -> bool {\n    1 <= n && n <= 1000000\n}\n\npub open spec fn is_numeric_term(i: int) -> bool {\n    !(i % 3 == 0 && i % 5 == 0) && !(i % 3 == 0) && !(i % 5 == 0)\n}\n\npub open spec fn term_contribution(i: int) -> int {\n    if is_numeric_term(i) { i } else { 0 }\n}\n\npub open spec fn sum_numeric_terms(n: int) -> int\n    decreases n\n{\n    if n <= 0 {\n        0\n    } else {\n        term_contribution(n) + sum_numeric_terms(n - 1)\n    }\n}\n\npub open spec fn correct_output(n: int, out: int) -> bool {\n    valid_input(n) && out == sum_numeric_terms(n)\n}",
+      "concept_mapping": [
+        {
+          "concept": "输入整数 N",
+          "spec_symbols": [
+            "valid_input.n",
+            "sum_numeric_terms.n",
+            "correct_output.n"
+          ]
+        },
+        {
+          "concept": "前 N 项中所有数值项的和",
+          "spec_symbols": [
+            "sum_numeric_terms.result",
+            "correct_output.out"
+          ]
+        }
+      ],
+      "contract": "requires\n    _carina_spec_solve::valid_input(n as int),\nensures\n    _carina_spec_solve::correct_output(n as int, result as int),",
+      "attributes": [
+        "#[verifier::nonlinear]"
+      ],
+      "signature": "fn solve(n: u64) -> (result: u64)"
+    }
+  ]
+}

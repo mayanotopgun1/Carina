@@ -1,0 +1,30 @@
+{
+  "functions": [
+    {
+      "name": "solve",
+      "spec": "pub open spec fn valid_input(n: int) -> bool {\n    15 <= n && n <= 1000000\n    && (n / 15) * ((n / 15) - 1) / 2 * 15\n        <= (n / 3) * ((n / 3) - 1) / 2 * 3\n         + (n / 5) * ((n / 5) - 1) / 2 * 5\n    && (n / 3) * ((n / 3) - 1) / 2 * 3\n         + (n / 5) * ((n / 5) - 1) / 2 * 5\n         - (n / 15) * ((n / 15) - 1) / 2 * 15\n        <= n * (n - 1) / 2\n}\n\npub open spec fn correct_output(n: int, out: int) -> bool {\n    valid_input(n)\n    && out == n * (n - 1) / 2\n        - ((n / 3) * ((n / 3) - 1) / 2 * 3\n           + (n / 5) * ((n / 5) - 1) / 2 * 5\n           - (n / 15) * ((n / 15) - 1) / 2 * 15)\n}",
+      "concept_mapping": [
+        {
+          "concept": "输入整数 N",
+          "spec_symbols": [
+            "valid_input.n",
+            "sum_numeric_terms.n",
+            "correct_output.n"
+          ]
+        },
+        {
+          "concept": "前 N 项中所有数值项的和",
+          "spec_symbols": [
+            "sum_numeric_terms.result",
+            "correct_output.out"
+          ]
+        }
+      ],
+      "contract": "requires\n    _carina_spec_solve::valid_input(n as int),\nensures\n    _carina_spec_solve::correct_output(n as int, result as int),",
+      "attributes": [
+        "#[verifier::nonlinear]"
+      ],
+      "signature": "fn solve(n: u64) -> (result: u64)"
+    }
+  ]
+}

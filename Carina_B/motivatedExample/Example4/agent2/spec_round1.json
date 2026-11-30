@@ -1,0 +1,45 @@
+{
+  "spec": "pub open spec fn valid_input(a: int, b: int, k: int) -> bool {\n    0 <= a && a <= 1000000000000 &&\n    0 <= b && b <= 1000000000000 &&\n    0 <= k && k <= 1000000000000 &&\n    k <= a + b\n}\n\npub open spec fn final_takahashi(a: int, k: int) -> int {\n    if k <= a { a - k } else { 0 }\n}\n\npub open spec fn final_aoki(a: int, b: int, k: int) -> int {\n    if k <= a {\n        b\n    } else if k - a <= b {\n        b - (k - a)\n    } else {\n        0\n    }\n}\n\npub open spec fn correct_output(a: int, b: int, k: int, t: int, ao: int) -> bool {\n    valid_input(a, b, k) &&\n    t == final_takahashi(a, k) &&\n    ao == final_aoki(a, b, k)\n}",
+  "concept_mapping": [
+    {
+      "concept": "A（Takahashi 初始饼干数）",
+      "spec_symbols": [
+        "valid_input.a",
+        "final_takahashi.a",
+        "final_aoki.a",
+        "correct_output.a"
+      ]
+    },
+    {
+      "concept": "B（Aoki 初始饼干数）",
+      "spec_symbols": [
+        "valid_input.b",
+        "final_aoki.b",
+        "correct_output.b"
+      ]
+    },
+    {
+      "concept": "K（动作次数）",
+      "spec_symbols": [
+        "valid_input.k",
+        "final_takahashi.k",
+        "final_aoki.k",
+        "correct_output.k"
+      ]
+    },
+    {
+      "concept": "Takahashi 最终剩余饼干数",
+      "spec_symbols": [
+        "final_takahashi.result",
+        "correct_output.t"
+      ]
+    },
+    {
+      "concept": "Aoki 最终剩余饼干数",
+      "spec_symbols": [
+        "final_aoki.result",
+        "correct_output.ao"
+      ]
+    }
+  ]
+}

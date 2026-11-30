@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from Carina_B.carina_b.llm import LLMError
+from Carina_B.carina_b.proof_annotations import strip_annotations
 from Carina_B.carina_b.repair import run_repairs
 from Carina_B.carina_b.storage import read_json, write_json
 from Carina_B.carina_b.verifier import (RustVerifier, classify_verification,
@@ -16,11 +17,18 @@ from Carina_B.carina_b.verifier import (RustVerifier, classify_verification,
 class SequenceClient:
     model = 'iteration-test-client'
 
-    def __init__(self, responses):
+    def __init__(self, responses, diagnoses=None):
         self.responses = iter(responses)
+        self.diagnoses = iter(diagnoses) if diagnoses is not None else None
+        self.diagnosis_calls = []
         self.calls = []
 
     def complete_json(self, stage, local_id, system, payload, validator, schema):
+        if stage == 'agent3-diagnose':
+            self.diagnosis_calls.append(copy.deepcopy(payload))
+            value = {'kind': next(self.diagnoses) if self.diagnoses is not None else 'syntax'}
+            validator(value)
+            return value
         self.calls.append((stage, local_id, copy.deepcopy(payload)))
         value = next(self.responses)
         if isinstance(value, Exception):
@@ -36,9 +44,10 @@ class SequenceVerifier:
 
     def verify(self, path, directory):
         self.sources.append(path.read_text())
-        status = next(self.statuses)
+        response = next(self.statuses)
+        status, diagnostic = response if isinstance(response, tuple) else (response, 'Recorded ' + response)
         log = directory / 'verification.log'
-        log.write_text('Recorded ' + status + '\n', encoding='utf-8')
+        log.write_text(diagnostic + '\n', encoding='utf-8')
         result = classify_verification({
             'status': status, 'unit': str(path), 'log': str(log),
             'counts': {'verified': int(status == 'proved'), 'errors': int(status == 'unproved')},
@@ -69,7 +78,7 @@ class RepairIterationTests(unittest.TestCase):
         (out / '.debug/verification_input.rs').write_bytes(source.encode())
         (out / 'agent2/verification.rs').write_bytes(source.encode())
         (out / 'agent2/verification.log').write_text('Recorded initial spec_error\n')
-        write_json(out / 'agent2/spec.json', specification)
+        write_json(out / 'agent2/spec_round2.json', specification)
         initial = classify_verification({'status': 'spec_error',
                                          'unit': str(out / 'agent2/verification.rs'),
                                          'log': str(out / 'agent2/verification.log')})
@@ -92,17 +101,18 @@ class RepairIterationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out, code, spec, initial = self.fixture(tmp)
             original = {p.name: p.read_bytes() for p in (out / 'agent2').iterdir()}
-            client = SequenceClient(self.decisions())
-            verifier = SequenceVerifier(['spec_error', 'unproved', 'proved'])
+            client = SequenceClient(self.decisions(), ['syntax', 'syntax', 'proof_config'])
+            verifier = SequenceVerifier(['spec_error', ('unproved', 'error: resource limit exceeded'), 'proved'])
             with self.assertLogs('Carina_B.carina_b.repair', level='WARNING') as logs:
                 result = run_repairs(out, code, spec, initial, verifier, client, 'local-id')
             self.assertEqual([call[0] for call in client.calls],
                              ['agent3-repair-PS2', 'agent3-repair-PS2', 'agent3-repair-PS1'])
+            self.assertEqual(len(client.diagnosis_calls), 3)
             for index in range(3):
                 self.assertTrue(any('\033[1;31m' in line and f'{index + 1}/3' in line
                                     for line in logs.output))
             self.assertEqual(client.calls[1][2]['verification_log'], 'Recorded spec_error\n')
-            self.assertEqual(client.calls[2][2]['verification_log'], 'Recorded unproved\n')
+            self.assertEqual(client.calls[2][2]['verification_log'], 'error: resource limit exceeded\n')
             self.assertEqual(client.calls[1][2]['specification']['functions'][0]['contract'],
                              self.fixed_contract)
             self.assertIn(self.fixed_contract, verifier.sources[1])
@@ -128,16 +138,17 @@ class RepairIterationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out, code, spec, initial = self.fixture(tmp)
             client = SequenceClient([self.decisions()[0],
+                                     {'reason': 'No further syntax change.', 'functions': []},
                                      {'reason': 'No further syntax change.', 'functions': []}])
             verifier = SequenceVerifier(['spec_error'])
             result = run_repairs(out, code, spec, initial, verifier, client, 'id')
             self.assertEqual(len(verifier.sources), 1)
-            self.assertEqual(result['repair']['iterations'], 2)
+            self.assertEqual(result['repair']['iterations'], 3)
             self.assertTrue(result['repair']['applied'])
             self.assertFalse(result['repair']['last_applied'])
             self.assertEqual(result['repair']['stop_reason'], 'no_change')
             self.assertIn('/round1/', result['unit'])
-            self.assertEqual(result['repair']['decision'], 'agent3/round2/repair_PS2.json')
+            self.assertEqual(result['repair']['decision'], 'agent3/round3/repair_PS2.json')
             self.assertFalse((out / 'agent3/round2/verification.json').exists())
             self.assertEqual(read_json(out / 'agent3/verification.json'), result)
 
@@ -186,8 +197,8 @@ class RepairIterationTests(unittest.TestCase):
                  'functions': [{'name': 'solve', 'spec': self.fixed_spec}]},
                 {'reason': 'Enable nonlinear arithmetic.',
                  'functions': [{'name': 'solve', 'attributes': ['#[verifier::nonlinear]']}]},
-            ])
-            verifier = SequenceVerifier(['unproved', 'proved'])
+            ], ['syntax', 'proof_config'])
+            verifier = SequenceVerifier([('unproved', 'error: resource limit exceeded'), 'proved'])
             result = run_repairs(out, code, spec, initial, verifier, client, 'id')
             self.assertEqual(result['repair']['iterations'], 2)
             self.assertEqual(result['proof_scope'], 'edited_verification_unit')
@@ -209,14 +220,19 @@ class RepairIterationTests(unittest.TestCase):
                 self.assertEqual(actual['status'], 'spec_error')
                 actual.update(input_modified=False, proof_scope='selected_source_function',
                               whole_program_requirement_proved=False)
-                client = SequenceClient(self.decisions())
+                proof = {'reason': 'Establish product bounds with a local nonlinear proof.',
+                         'annotations': [{'site': 'solve.entry', 'kind': 'proof', 'text':
+                         'proof { assert(1 <= (a as int) * (b as int) && (a as int) * (b as int) <= 10000) '
+                         'by(nonlinear_arith) requires 1 <= a as int <= 100, 1 <= b as int <= 100; }'}]}
+                client = SequenceClient(self.decisions()[:2] + [proof],
+                                        ['syntax', 'syntax', 'proof_completion'])
                 result = run_repairs(out, code, spec, actual, verifier, client, 'id')
                 self.assertEqual([call[0] for call in client.calls],
-                                 ['agent3-repair-PS2', 'agent3-repair-PS2', 'agent3-repair-PS1'])
+                                 ['agent3-repair-PS2', 'agent3-repair-PS2', 'agent3-repair-PS3'])
                 self.assertEqual(result['status'], expected,
                                  (out / 'agent3/verification.log').read_text())
                 self.assertEqual(result['repair']['iterations'], 3)
-                self.assertIn('{ ' + body + ' }', (out / 'agent3/verification.rs').read_text())
+                self.assertIn('{ ' + body + ' }', strip_annotations((out / 'agent3/verification.rs').read_text()))
 
 
 if __name__ == '__main__':

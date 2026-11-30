@@ -8,11 +8,16 @@ from pathlib import Path
 from unittest.mock import patch
 
 from Carina_B.carina_b.cli import main
+from Carina_B.carina_b.config import RunConfig
 from Carina_B.carina_b.dataset import Sample
 
 
 class CheatCLITests(unittest.TestCase):
     def setUp(self):
+        configuration = patch('Carina_B.carina_b.cli.load_config',
+                              return_value=RunConfig(repair_iterations=3, cheat=False))
+        configuration.start()
+        self.addCleanup(configuration.stop)
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
@@ -45,22 +50,73 @@ class CheatCLITests(unittest.TestCase):
         self.assertEqual(stderr.getvalue(), '')
         return code, output, result
 
-    def test_verify_defaults_leave_cheat_disabled_and_use_separate_budgets(self):
+    def test_verify_ignores_normal_repair_budget_and_respects_disabled_ex1(self):
         with patch('Carina_B.carina_b.cli.run_stage',
                    return_value=self.verification('unproved')) as stage:
             code, _, report = self.invoke('verify')
         self.assertEqual(code, 0)
         stage.assert_called_once_with('verify', self.sample, self.run,
-                                      repair_iterations=3, cheat=False, cheat_iterations=2)
+                                      repair_iterations=0, cheat=False, cheat_iterations=2)
         self.assertEqual(report['verification_outcome'], 'unproved')
         self.assertNotEqual(report.get('cheat_verification_outcome'), 'proved')
 
-    def test_verify_explicitly_enables_cheat_with_its_own_limit(self):
+    def test_positive_iter_enables_only_ex1_with_the_requested_limit(self):
         with patch('Carina_B.carina_b.cli.run_stage',
                    return_value=self.verification('unproved')) as stage:
-            self.invoke('verify', '--iter', '1', '--cheat', '--cheat-iter', '4')
+            self.invoke('verify', '--iter', '2')
         stage.assert_called_once_with('verify', self.sample, self.run,
-                                      repair_iterations=1, cheat=True, cheat_iterations=4)
+                                      repair_iterations=0, cheat=True, cheat_iterations=2)
+
+    def test_positive_iter_keeps_ps_disabled_for_verify_and_analyze(self):
+        for command in ('verify', 'analyze'):
+            with self.subTest(command=command), \
+                    patch('Carina_B.carina_b.cli.load_config', return_value=RunConfig(
+                        repair_iterations=8, cheat=False, cheat_iterations=5)):
+                operation = 'run_stage' if command == 'verify' else 'run_pipeline'
+                result = (self.verification('unproved') if command == 'verify' else
+                          {'run_status': 'complete', 'verification': self.verification('unproved')})
+                with patch('Carina_B.carina_b.cli.' + operation, return_value=result) as run:
+                    self.invoke(command, '--iter', '3')
+                expected = ('verify', self.sample, self.run) if command == 'verify' else (self.sample, self.run)
+                run.assert_called_once_with(*expected, repair_iterations=0, cheat=True,
+                                            cheat_iterations=3)
+
+    def test_no_cheat_remains_an_explicit_override_of_positive_iter(self):
+        with patch('Carina_B.carina_b.cli.run_stage',
+                   return_value=self.verification('unproved')) as stage:
+            self.invoke('verify', '--iter', '2', '--no-cheat')
+        stage.assert_called_once_with('verify', self.sample, self.run,
+                                     repair_iterations=0, cheat=False, cheat_iterations=2)
+
+    def test_explicit_zero_disables_all_repair_for_verify_and_analyze(self):
+        for command in ('verify', 'analyze'):
+            for extra in ((), ('--cheat',)):
+                with self.subTest(command=command, extra=extra), \
+                        patch('Carina_B.carina_b.cli.load_config', return_value=RunConfig(
+                            repair_iterations=3, cheat=True, cheat_iterations=2)):
+                    operation = 'run_stage' if command == 'verify' else 'run_pipeline'
+                    result = (self.verification('unproved') if command == 'verify' else
+                              {'run_status': 'complete', 'verification': self.verification('unproved')})
+                    with patch('Carina_B.carina_b.cli.' + operation, return_value=result) as run:
+                        code, _, _ = self.invoke(command, '--iter', '0', *extra)
+                    self.assertEqual(code, 0)
+                    expected = ('verify', self.sample, self.run) if command == 'verify' else (self.sample, self.run)
+                    run.assert_called_once_with(*expected, repair_iterations=0, cheat=False,
+                                                cheat_iterations=0)
+
+    def test_omitted_iter_uses_ex1_settings_and_keeps_ps_frozen(self):
+        for command in ('verify', 'analyze'):
+            with self.subTest(command=command), \
+                    patch('Carina_B.carina_b.cli.load_config', return_value=RunConfig(
+                        repair_iterations=7, cheat=True, cheat_iterations=2)):
+                operation = 'run_stage' if command == 'verify' else 'run_pipeline'
+                result = (self.verification('unproved') if command == 'verify' else
+                          {'run_status': 'complete', 'verification': self.verification('unproved')})
+                with patch('Carina_B.carina_b.cli.' + operation, return_value=result) as run:
+                    self.invoke(command)
+                expected = ('verify', self.sample, self.run) if command == 'verify' else (self.sample, self.run)
+                run.assert_called_once_with(*expected, repair_iterations=0, cheat=True,
+                                            cheat_iterations=2)
 
     def test_zero_cheat_iterations_is_accepted(self):
         with patch('Carina_B.carina_b.cli.run_stage',
@@ -68,12 +124,23 @@ class CheatCLITests(unittest.TestCase):
             self.invoke('verify', '--cheat', '--cheat-iter', '0')
         self.assertEqual(stage.call_args.kwargs['cheat_iterations'], 0)
 
-    def test_setting_cheat_budget_alone_does_not_enable_mode(self):
+    def test_legacy_cheat_iter_alias_enables_only_ex1(self):
         with patch('Carina_B.carina_b.cli.run_stage',
                    return_value=self.verification('unproved')) as stage:
             self.invoke('verify', '--cheat-iter', '5')
-        self.assertFalse(stage.call_args.kwargs['cheat'])
+        self.assertTrue(stage.call_args.kwargs['cheat'])
+        self.assertEqual(stage.call_args.kwargs['repair_iterations'], 0)
         self.assertEqual(stage.call_args.kwargs['cheat_iterations'], 5)
+
+    def test_iteration_aliases_share_one_budget_and_last_value_wins(self):
+        for options, budget in ((['--iter', '1', '--cheat-iter', '4'], 4),
+                                (['--cheat-iter', '4', '--iter', '1'], 1)):
+            with self.subTest(options=options), \
+                    patch('Carina_B.carina_b.cli.run_stage',
+                          return_value=self.verification('unproved')) as stage:
+                self.invoke('verify', *options)
+            stage.assert_called_once_with('verify', self.sample, self.run,
+                                         repair_iterations=0, cheat=True, cheat_iterations=budget)
 
     def test_cheat_proof_keeps_normal_failure_as_primary_verify_outcome(self):
         normal = self.verification('unproved')
@@ -94,7 +161,7 @@ class CheatCLITests(unittest.TestCase):
                   'cheat_verification': self.verification('proved')}
         with patch('Carina_B.carina_b.cli.run_pipeline', return_value=result) as pipeline:
             code, _, report = self.invoke('analyze', '--iter', '2', '--cheat', '--cheat-iter', '1')
-        pipeline.assert_called_once_with(self.sample, self.run, repair_iterations=2,
+        pipeline.assert_called_once_with(self.sample, self.run, repair_iterations=0,
                                          cheat=True, cheat_iterations=1)
         self.assertEqual(code, 0)
         self.assertEqual(report['verification_outcome'], 'inconclusive')

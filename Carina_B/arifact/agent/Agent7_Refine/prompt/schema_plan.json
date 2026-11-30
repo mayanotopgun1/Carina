@@ -1,0 +1,70 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["diagnosis", "summary", "cases", "tighten_guidance"],
+  "properties": {
+    "diagnosis": {
+      "type": "string",
+      "enum": ["over_weakened", "missed_witness", "math_equivalent", "mixed"]
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tighten_guidance": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cases": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "diff_id", "purpose", "stdin", "oracle"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^T[1-9][0-9]*$"
+          },
+          "diff_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 1
+          },
+          "stdin": {
+            "type": "string"
+          },
+          "harness_code": {
+            "type": "string"
+          },
+          "oracle": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "expected"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["tokens", "exact", "float_tol"]
+              },
+              "expected": {
+                "type": "string"
+              },
+              "abs_tol": {
+                "type": "number",
+                "minimum": 0
+              },
+              "rel_tol": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

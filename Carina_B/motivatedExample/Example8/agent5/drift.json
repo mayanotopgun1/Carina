@@ -1,0 +1,12 @@
+{
+  "sample_id": "s684778601",
+  "verdict": "consistent",
+  "summary": "最终规约对最大 Scc 组数的分支公式与初始规约在整数域上等价，未发现实质语义偏移。",
+  "differences": [],
+  "sources": {
+    "baseline_requirement": "agent1/req.json",
+    "initial_spec": "agent2/spec_round2.json",
+    "final_spec": "agent3/EX1/spec.json",
+    "translated_requirement": "agent4/req.json"
+  }
+}

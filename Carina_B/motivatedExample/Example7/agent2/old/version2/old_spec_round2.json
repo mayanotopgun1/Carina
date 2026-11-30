@@ -1,0 +1,72 @@
+{
+  "functions": [
+    {
+      "name": "solve",
+      "spec": "pub open spec fn volume(a: real, b: real, c: real) -> real {\n    a * b * c\n}\n\npub open spec fn feasible_sides(l: int, a: real, b: real, c: real) -> bool {\n    a > 0.0 && b > 0.0 && c > 0.0 && a + b + c == (l as real)\n}\n\npub open spec fn optimal_side(l: int) -> real {\n    (l as real) / 3.0\n}\n\npub open spec fn max_volume(l: int) -> real {\n    volume(optimal_side(l), optimal_side(l), optimal_side(l))\n}\n\npub open spec fn abs_real(x: real) -> real {\n    if x >= 0.0 { x } else { -x }\n}\n\npub open spec fn approx_equal(a: real, b: real) -> bool {\n    abs_real(a - b) <= 0.000001 || abs_real(a - b) <= 0.000001 * abs_real(b)\n}",
+      "contract": "requires 1 <= (l as int) <= 1000,\nensures _carina_spec_solve::approx_equal((result as real), _carina_spec_solve::max_volume((l as int))),",
+      "attributes": [],
+      "concept_mapping": [
+        {
+          "concept": "输入整数 L，满足 1 ≤ L ≤ 1000",
+          "spec_symbols": [
+            "l"
+          ]
+        },
+        {
+          "concept": "输出满足精度要求的最大体积实数结果",
+          "spec_symbols": [
+            "result"
+          ]
+        }
+      ],
+      "binding": {
+        "bindings": [
+          {
+            "symbol": "l",
+            "expression": "l as int"
+          },
+          {
+            "symbol": "result",
+            "expression": "result as real"
+          }
+        ],
+        "locations": [],
+        "excluded": []
+      },
+      "annotations": [],
+      "goals": [
+        {
+          "target": "contract.requires.0",
+          "kind": "requires",
+          "template": "1 <= {{l}} <= 1000",
+          "status": "bound"
+        },
+        {
+          "target": "contract.ensures.0",
+          "kind": "ensures",
+          "template": "{{spec}}::approx_equal({{result}}, {{spec}}::max_volume({{l}}))",
+          "status": "bound"
+        }
+      ],
+      "excluded": [],
+      "unbound": []
+    }
+  ],
+  "binding_coverage": {
+    "complete": true,
+    "all_goals_covered": true,
+    "scope": "selected_function_goals",
+    "bound": {
+      "contract.requires.0": [
+        "solve"
+      ],
+      "contract.ensures.0": [
+        "solve"
+      ]
+    },
+    "unbound": [],
+    "outside_scope": [],
+    "excluded": [],
+    "reason": ""
+  }
+}

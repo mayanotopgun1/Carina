@@ -1,0 +1,79 @@
+{
+  "tool": "Carina_B",
+  "sample_id": "s490361277",
+  "row": 89873,
+  "verification": {
+    "unit": "/home/laix/allStudy/Study0907/Carina_B/runs/run2/agent2/verification.rs",
+    "log": "/home/laix/allStudy/Study0907/Carina_B/runs/run2/agent2/verification.log",
+    "proof_scope": "edited_verification_unit",
+    "program_proved": false,
+    "proven": true,
+    "counts": {
+      "verified": 1,
+      "proved": 1,
+      "errors": 0,
+      "total": 1
+    },
+    "status": "proved",
+    "execution_status": "complete",
+    "verification_outcome": "proved",
+    "reason": "Verus 已证明本次提交的验证目标；整程序需求是否成立仍取决于合约覆盖范围",
+    "command": [
+      "/home/laix/allStudy/Study0907/Carina_B/.tools/verus",
+      "/home/laix/allStudy/Study0907/Carina_B/runs/run2/agent2/verification.rs",
+      "--crate-type",
+      "lib"
+    ],
+    "returncode": 0,
+    "duration_seconds": 1.055217,
+    "input_sha256": "3308a5d945adada3a73cfe2a737495487e4a9f53a52ce39a0124436dcde8ce7a",
+    "input_modified": true,
+    "spec_sync": {
+      "source": "agent2/verification.rs",
+      "source_sha256": "3308a5d945adada3a73cfe2a737495487e4a9f53a52ce39a0124436dcde8ce7a",
+      "status": "synchronized",
+      "changed": true,
+      "specification": "agent2/spec_round2.json",
+      "abstract_specification": "agent2/spec_round1.json",
+      "generated_specification": ".debug/spec_sync/generated_spec_round2.json",
+      "generated_abstract_specification": ".debug/spec_sync/generated_spec_round1.json"
+    },
+    "scope": "edited_verification_unit",
+    "whole_program_requirement_proved": false,
+    "target_function": "solve",
+    "cheat": {
+      "enabled": true,
+      "entered": false,
+      "iterations": 0,
+      "max_iterations": 2,
+      "stop_reason": "normal_proved"
+    }
+  },
+  "dataset_baseline": {
+    "correctness": false,
+    "s_id": "s490361277",
+    "p_id": "p03284",
+    "status": "Wrong Answer"
+  },
+  "artifacts": {
+    "requirement": "agent1/requirement.md",
+    "req_json": "agent1/req.json",
+    "specification": "agent2/spec_round2.json",
+    "verification_source": "agent2/verification.rs",
+    "verification_log": "agent2/verification.log",
+    "generated_specification": ".debug/spec_sync/generated_spec_round2.json",
+    "translated_requirement": "agent4/requirement.md",
+    "translated_req_json": "agent4/req.json"
+  },
+  "all_paths_correct": null,
+  "target_function": "solve",
+  "cheat": {
+    "enabled": true,
+    "entered": false,
+    "iterations": 0,
+    "max_iterations": 2,
+    "stop_reason": "normal_proved"
+  },
+  "run_status": "partial",
+  "last_stage": "agent4"
+}

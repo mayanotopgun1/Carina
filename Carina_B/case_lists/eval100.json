@@ -1,0 +1,1134 @@
+{
+  "name": "eval100",
+  "dataset": "dataset/CodeNet_Rust/records.jsonl",
+  "summary": {
+    "total": 100,
+    "accepted": 50,
+    "wrong_answer": 50
+  },
+  "cases": [
+    {
+      "row": 2717,
+      "sample_id": "s126885999",
+      "problem_id": "p02390",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core",
+        "divmod"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 2716,
+      "sample_id": "s509601029",
+      "problem_id": "p02390",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core",
+        "divmod"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 7110,
+      "sample_id": "s821046661",
+      "problem_id": "p02570",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 7083,
+      "sample_id": "s396644309",
+      "problem_id": "p02570",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 19307,
+      "sample_id": "s866793959",
+      "problem_id": "p02640",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core",
+        "solve"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 19308,
+      "sample_id": "s084177453",
+      "problem_id": "p02640",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core",
+        "solve"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 27908,
+      "sample_id": "s358303997",
+      "problem_id": "p02694",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 27909,
+      "sample_id": "s695508711",
+      "problem_id": "p02694",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 30,
+      "sample_id": "s179264673",
+      "problem_id": "p00001",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 28712,
+      "sample_id": "s535306377",
+      "problem_id": "p02697",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 54,
+      "sample_id": "s831690148",
+      "problem_id": "p00005",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "gcd",
+        "lcm"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 46401,
+      "sample_id": "s251980298",
+      "problem_id": "p02823",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 381,
+      "sample_id": "s133557855",
+      "problem_id": "p00575",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 47058,
+      "sample_id": "s430905586",
+      "problem_id": "p02833",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 399,
+      "sample_id": "s816981900",
+      "problem_id": "p00595",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "gcd"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 48347,
+      "sample_id": "s236874295",
+      "problem_id": "p02842",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 1006,
+      "sample_id": "s395795213",
+      "problem_id": "p02233",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 51697,
+      "sample_id": "s834158964",
+      "problem_id": "p02880",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 1145,
+      "sample_id": "s439189544",
+      "problem_id": "p02251",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 63899,
+      "sample_id": "s598034603",
+      "problem_id": "p02983",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 1231,
+      "sample_id": "s194185860",
+      "problem_id": "p02256",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "gcd"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 65872,
+      "sample_id": "s521465828",
+      "problem_id": "p02997",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 2588,
+      "sample_id": "s591795806",
+      "problem_id": "p02388",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 67935,
+      "sample_id": "s450341059",
+      "problem_id": "p03015",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "pow"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 2707,
+      "sample_id": "s149072391",
+      "problem_id": "p02389",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 70729,
+      "sample_id": "s096916829",
+      "problem_id": "p03042",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 2832,
+      "sample_id": "s592888023",
+      "problem_id": "p02391",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 77152,
+      "sample_id": "s965612228",
+      "problem_id": "p03109",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "serial",
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 2904,
+      "sample_id": "s295054552",
+      "problem_id": "p02392",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 87322,
+      "sample_id": "s939795528",
+      "problem_id": "p03253",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 2983,
+      "sample_id": "s428803535",
+      "problem_id": "p02393",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 92320,
+      "sample_id": "s762136827",
+      "problem_id": "p03309",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "abs"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 3054,
+      "sample_id": "s532637180",
+      "problem_id": "p02394",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 92979,
+      "sample_id": "s948407341",
+      "problem_id": "p03319",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 3272,
+      "sample_id": "s058505000",
+      "problem_id": "p02398",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 93314,
+      "sample_id": "s878432833",
+      "problem_id": "p03324",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 3674,
+      "sample_id": "s405417483",
+      "problem_id": "p02406",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 95268,
+      "sample_id": "s558802359",
+      "problem_id": "p03352",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 4303,
+      "sample_id": "s462440503",
+      "problem_id": "p02468",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "pow_ext"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 95667,
+      "sample_id": "s257943116",
+      "problem_id": "p03359",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 4384,
+      "sample_id": "s860636315",
+      "problem_id": "p02534",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 96433,
+      "sample_id": "s273278546",
+      "problem_id": "p03371",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "solve"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 5211,
+      "sample_id": "s243787593",
+      "problem_id": "p02548",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 99880,
+      "sample_id": "s746806748",
+      "problem_id": "p03433",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 5863,
+      "sample_id": "s621024035",
+      "problem_id": "p02553",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 101549,
+      "sample_id": "s087218147",
+      "problem_id": "p03455",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 6079,
+      "sample_id": "s047578054",
+      "problem_id": "p02554",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 103056,
+      "sample_id": "s786323330",
+      "problem_id": "p03471",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 6774,
+      "sample_id": "s406481296",
+      "problem_id": "p02560",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "floor_sum"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 103931,
+      "sample_id": "s663670608",
+      "problem_id": "p03478",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 8917,
+      "sample_id": "s179391260",
+      "problem_id": "p02576",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 106672,
+      "sample_id": "s295102602",
+      "problem_id": "p03548",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 8964,
+      "sample_id": "s696044506",
+      "problem_id": "p02577",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 109370,
+      "sample_id": "s776796130",
+      "problem_id": "p03605",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 9990,
+      "sample_id": "s188662061",
+      "problem_id": "p02582",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 111644,
+      "sample_id": "s940055142",
+      "problem_id": "p03643",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 10631,
+      "sample_id": "s351883596",
+      "problem_id": "p02584",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 111745,
+      "sample_id": "s225625786",
+      "problem_id": "p03644",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 11625,
+      "sample_id": "s171565732",
+      "problem_id": "p02594",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 113963,
+      "sample_id": "s156555914",
+      "problem_id": "p03693",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 12164,
+      "sample_id": "s060494379",
+      "problem_id": "p02596",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 118311,
+      "sample_id": "s989734766",
+      "problem_id": "p03779",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 12875,
+      "sample_id": "s869832052",
+      "problem_id": "p02600",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 118904,
+      "sample_id": "s332974990",
+      "problem_id": "p03797",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 13022,
+      "sample_id": "s145181938",
+      "problem_id": "p02601",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 119974,
+      "sample_id": "s260535130",
+      "problem_id": "p03815",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 14529,
+      "sample_id": "s937143540",
+      "problem_id": "p02612",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 122463,
+      "sample_id": "s745265962",
+      "problem_id": "p03861",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 16663,
+      "sample_id": "s955441174",
+      "problem_id": "p02621",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 126046,
+      "sample_id": "s176596180",
+      "problem_id": "p04029",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 17643,
+      "sample_id": "s765768507",
+      "problem_id": "p02624",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 126380,
+      "sample_id": "s257334992",
+      "problem_id": "p04033",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 17848,
+      "sample_id": "s681901893",
+      "problem_id": "p02627",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 89873,
+      "sample_id": "s490361277",
+      "problem_id": "p03284",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "function": "solve",
+      "verified_functions": [
+        "solve"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 18930,
+      "sample_id": "s012485537",
+      "problem_id": "p02633",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 90025,
+      "sample_id": "s869747230",
+      "problem_id": "p03285",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "function": "q2",
+      "verified_functions": [
+        "q2"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 21520,
+      "sample_id": "s174966806",
+      "problem_id": "p02658",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 33193,
+      "sample_id": "s408361855",
+      "problem_id": "p02719",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "function": "solve",
+      "verified_functions": [
+        "solve"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 21971,
+      "sample_id": "s081224456",
+      "problem_id": "p02659",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 45839,
+      "sample_id": "s044052614",
+      "problem_id": "p02818",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "function": "solve",
+      "verified_functions": [
+        "solve"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 23544,
+      "sample_id": "s298138192",
+      "problem_id": "p02675",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 118896,
+      "sample_id": "s018499295",
+      "problem_id": "p03797",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "function": "solve",
+      "verified_functions": [
+        "solve"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 26928,
+      "sample_id": "s438288983",
+      "problem_id": "p02690",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 25054,
+      "sample_id": "s620576688",
+      "problem_id": "p02682",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "function": "solve",
+      "verified_functions": [
+        "solve"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 29229,
+      "sample_id": "s891973303",
+      "problem_id": "p02700",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 31521,
+      "sample_id": "s349071908",
+      "problem_id": "p02712",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "function": "solve",
+      "verified_functions": [
+        "solve"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 29584,
+      "sample_id": "s513263172",
+      "problem_id": "p02702",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "modpow"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 106236,
+      "sample_id": "s481779981",
+      "problem_id": "p03544",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "function": "calc",
+      "verified_functions": [
+        "calc"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 30928,
+      "sample_id": "s384784083",
+      "problem_id": "p02708",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core",
+        "sum"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 35139,
+      "sample_id": "s718255614",
+      "problem_id": "p02731",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "function": "solve",
+      "verified_functions": [
+        "solve"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 31449,
+      "sample_id": "s264490326",
+      "problem_id": "p02712",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 27754,
+      "sample_id": "s236297253",
+      "problem_id": "p02693",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "function": "solve",
+      "verified_functions": [
+        "solve"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 31686,
+      "sample_id": "s802232534",
+      "problem_id": "p02713",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "gcd",
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 23616,
+      "sample_id": "s361873296",
+      "problem_id": "p02675",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "function": "solve",
+      "verified_functions": [
+        "solve"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 32400,
+      "sample_id": "s280743501",
+      "problem_id": "p02715",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "mod_pow",
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 89921,
+      "sample_id": "s608375323",
+      "problem_id": "p03284",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "function": "solve",
+      "verified_functions": [
+        "solve"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 33131,
+      "sample_id": "s175861298",
+      "problem_id": "p02719",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 33194,
+      "sample_id": "s212270070",
+      "problem_id": "p02719",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "function": "solve",
+      "verified_functions": [
+        "solve"
+      ],
+      "main_lifted": false
+    },
+    {
+      "row": 33648,
+      "sample_id": "s845834285",
+      "problem_id": "p02722",
+      "correctness": true,
+      "judge_status": "Accepted",
+      "verified_functions": [
+        "_carina_core"
+      ],
+      "main_lifted": true
+    },
+    {
+      "row": 24816,
+      "sample_id": "s221695935",
+      "problem_id": "p02681",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "function": "solve",
+      "verified_functions": [
+        "solve"
+      ],
+      "main_lifted": false
+    }
+  ]
+}

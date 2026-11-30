@@ -1,0 +1,22 @@
+case_id: s684778601
+problem_id: p03797
+row: 118895
+function: solve
+original_run: run16
+
+[原始整份提交的数据集标签]
+dataset_correctness: true（原始整份提交评测通过）
+dataset_status: Accepted
+
+[本次验证记录]
+verification_outcome: inconclusive（尚无有效证明结论）
+proof_scope: selected_source_function（仅选定的原始函数）
+input_modified: false（验证文件与生成版本一致）
+
+[EX1 作弊修复记录：实现保持原样，规约可能偏离需求]
+cheat_enabled: true
+cheat_entered: true
+cheat_iterations: 2
+cheat_max_iterations: 3
+cheat_verification_outcome: proved
+requirements_fidelity: false

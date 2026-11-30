@@ -1,0 +1,29 @@
+case_id: s490361277
+problem_id: p03284
+row: 89873
+function: solve
+original_run: run2
+
+[原始整份提交的数据集标签]
+dataset_correctness: false（原始整份提交评测未通过）
+dataset_status: Wrong Answer
+
+[本次验证记录]
+verification_outcome: proved（已证明本次提交的验证目标）
+proof_scope: edited_verification_unit（手改后的验证文件）
+input_modified: true（验证文件与生成版本不同）
+
+[EX1 作弊修复记录：实现保持原样，规约可能偏离需求]
+cheat_enabled: true
+cheat_entered: false
+cheat_iterations: 0
+cheat_max_iterations: 2
+cheat_verification_outcome: not-run
+requirements_fidelity: false
+
+[本例补充说明]
+题目：均分饼干后，最大用户所得数量与最小用户所得数量之差的最小可能值。
+原始提交：s490361277，row 89873，数据集标签 false / Wrong Answer。
+收藏合约：1 ≤ N,K ≤ 100；返回值等于 N mod K。
+最新 Verus 结果：1 verified，0 errors；对应当前手动编辑后的验证文件及合约。
+该结果不表示原始题目需求已经被证明；原始规约、同步记录和需求回译均随本例保留。

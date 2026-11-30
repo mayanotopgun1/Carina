@@ -1,0 +1,65 @@
+{
+  "spec": "pub open spec fn valid_input(n: int) -> bool {\n        1 <= n && n <= 46340\n    }\n\n    pub open spec fn is_fizzbuzz(i: int) -> bool {\n        i > 0 && i % 3 == 0 && i % 5 == 0\n    }\n\n    pub open spec fn is_fizz(i: int) -> bool {\n        i > 0\n            && !(i % 3 == 0 && i % 5 == 0)\n            && i % 3 == 0\n    }\n\n    pub open spec fn is_buzz(i: int) -> bool {\n        i > 0\n            && !(i % 3 == 0 && i % 5 == 0)\n            && !(i % 3 == 0)\n            && i % 5 == 0\n    }\n\n    pub open spec fn is_numeric_item(i: int) -> bool {\n        i > 0 && i % 3 != 0 && i % 5 != 0\n    }\n\n    pub open spec fn fizzbuzz_numeric_sum(n: nat) -> nat\n        decreases n\n    {\n        if n == 0 {\n            0\n        } else {\n            fizzbuzz_numeric_sum((n - 1) as nat)\n                + if is_numeric_item(n as int) {\n                    n\n                } else {\n                    0\n                }\n        }\n    }\n\n    pub open spec fn decimal_digits(n: nat) -> Seq<u8>\n        decreases n\n    {\n        if n < 10 {\n            seq![(n + 48) as u8]\n        } else {\n            decimal_digits(n / 10)\n                .push(((n % 10) + 48) as u8)\n        }\n    }\n\n    pub open spec fn output_bytes(n: nat) -> Seq<u8> {\n        decimal_digits(fizzbuzz_numeric_sum(n)).push(10u8)\n    }\n\n    pub open spec fn correct_output(n: int, out: Seq<u8>) -> bool {\n        valid_input(n) && out == output_bytes(n as nat)\n    }",
+  "concept_mapping": [
+    {
+      "concept": "输入整数 N",
+      "spec_symbols": [
+        "valid_input.n",
+        "valid_input.result",
+        "correct_output.n",
+        "fizzbuzz_numeric_sum.n"
+      ]
+    },
+    {
+      "concept": "FizzBuzz 序列项 a_i 的分类：FizzBuzz",
+      "spec_symbols": [
+        "is_fizzbuzz.i",
+        "is_fizzbuzz.result"
+      ]
+    },
+    {
+      "concept": "FizzBuzz 序列项 a_i 的分类：Fizz",
+      "spec_symbols": [
+        "is_fizz.i",
+        "is_fizz.result"
+      ]
+    },
+    {
+      "concept": "FizzBuzz 序列项 a_i 的分类：Buzz",
+      "spec_symbols": [
+        "is_buzz.i",
+        "is_buzz.result"
+      ]
+    },
+    {
+      "concept": "数值项条件 a_i = i",
+      "spec_symbols": [
+        "is_numeric_item.i",
+        "is_numeric_item.result"
+      ]
+    },
+    {
+      "concept": "前 N 项中数值项的和",
+      "spec_symbols": [
+        "fizzbuzz_numeric_sum.n",
+        "fizzbuzz_numeric_sum.result"
+      ]
+    },
+    {
+      "concept": "标准输出字节序列",
+      "spec_symbols": [
+        "output_bytes.n",
+        "output_bytes.result",
+        "correct_output.out"
+      ]
+    },
+    {
+      "concept": "正确输出关系",
+      "spec_symbols": [
+        "correct_output.n",
+        "correct_output.out",
+        "correct_output.result"
+      ]
+    }
+  ]
+}

@@ -327,6 +327,20 @@ fn main() {}
                 self.assertNotIn('execution_status', original)
                 self.assertIsNone(result['proven'])
 
+    def test_core_selection_skip_is_distinct_from_a_verus_unsupported_diagnostic(self):
+        skipped = classify_verification({
+            'status': 'unsupported', 'proof_scope': 'core_selection',
+            'reason': '候选核心函数仍包含输入读取', 'command': [],
+        })
+        self.assertEqual(skipped, classify_verification(skipped))
+        self.assertEqual(skipped['reason'], '本地预筛选跳过，未进入验证：候选核心函数仍包含输入读取')
+        self.assertEqual(skipped['verification_outcome'], 'inconclusive')
+        self.assertIsNone(skipped['proven'])
+        verifier_result = classify_verification({
+            'status': 'unsupported', 'reason': 'unsupported feature',
+        })
+        self.assertTrue(verifier_result['reason'].startswith('Verus 不支持'))
+
     def test_failed_summary_establishes_proof_outcome_independently_of_error_wording(self):
         outputs = [
             ('verification results:: 0 verified, 1 errors\n'

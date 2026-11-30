@@ -1,0 +1,26 @@
+{
+  "spec": "pub open spec fn c_pairs(c_count: int) -> int {\n    c_count / 2\n}\n\npub open spec fn feasible_group_count(s_count: int, c_count: int, groups: int) -> bool {\n    exists|conversions: int|\n        0 <= conversions &&\n        conversions <= c_count / 2 &&\n        groups <= s_count + conversions &&\n        2 * groups <= c_count - 2 * conversions\n}\n\npub open spec fn max_scc_groups(s_count: int, c_count: int) -> int {\n    if s_count >= c_count / 2 {\n        c_count / 2\n    } else {\n        (s_count + c_count / 2) / 2\n    }\n}",
+  "contract": "requires\n    {{initial_s_count}} >= 1 &&\n    {{initial_s_count}} <= 1000000000000 &&\n    {{initial_c_count}} >= 1 &&\n    {{initial_c_count}} <= 1000000000000;\nensures\n    {{max_scc_groups_count}} == {{spec}}::max_scc_groups({{initial_s_count}}, {{initial_c_count}}),\n    {{max_scc_groups_count}} >= 0,",
+  "concept_mapping": [
+    {
+      "concept": "初始拥有的 S 形块数量",
+      "spec_symbols": [
+        "initial_s_count"
+      ]
+    },
+    {
+      "concept": "初始拥有的 c 形块数量",
+      "spec_symbols": [
+        "initial_c_count"
+      ]
+    },
+    {
+      "concept": "最大可形成的 Scc 组数量",
+      "spec_symbols": [
+        "max_scc_groups_count"
+      ]
+    }
+  ],
+  "annotations": [],
+  "attributes": []
+}

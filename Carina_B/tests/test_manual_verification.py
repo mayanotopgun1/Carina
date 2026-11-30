@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +16,12 @@ from Carina_B.tests.test_pipeline import RecordedClient, recorded_verifier
 
 
 class ManualVerificationTests(unittest.TestCase):
+    def setUp(self):
+        from Carina_B.carina_b.config import RunConfig, config_scope
+        configuration = config_scope(RunConfig())
+        configuration.__enter__()
+        self.addCleanup(configuration.__exit__, None, None, None)
+
     def prepare(self, root, body='x + 1', spec=None):
         dataset = root / 'sample.json'
         code = 'fn solve(x: i32) -> i32 { ' + body + ' }\nfn main() {}'
@@ -26,12 +33,17 @@ class ManualVerificationTests(unittest.TestCase):
         sample = load_sample(dataset)
         sample.function = 'solve'
         client = RecordedClient()
-        if spec is not None:
-            client.specs['solve'] = {
-                'spec': spec,
-                'contract': 'requires 0 <= x < 10, ensures result == x + 1,',
-                'attributes': [],
-            }
+        # Preservation tests use a live mathematical helper. Unreachable
+        # definition removal is exercised separately by test_spec_prune_pipeline.
+        definitions = (spec if spec is not None else
+                       'pub open spec fn successor(x: int) -> int { x + 1 }')
+        helper = re.search(r'\bspec\s+fn\s+(\w+)', definitions).group(1)
+        client.specs['solve'] = {
+            'spec': definitions,
+            'contract': ('requires 0 <= x < 10, ensures result == x + 1, '
+                         'result as int == _carina_spec_solve::' + helper + '(x as int),'),
+            'attributes': [],
+        }
         run = root / 'run1'
         run_stage('agent1', sample, run, client)
         run_stage('agent2', sample, run, client)
@@ -50,16 +62,46 @@ class ManualVerificationTests(unittest.TestCase):
         self.assertEqual(saved['input_sha256'], result['input_sha256'])
         self.assertTrue(saved['input_modified'])
         self.assertEqual(saved['proof_scope'], 'edited_verification_unit')
-        self.assertEqual(summary['artifacts']['generated_specification'], 'agent2/spec.json')
-        self.assertNotIn('specification', summary['artifacts'])
+        if result.get('spec_sync', {}).get('status') == 'synchronized':
+            self.assertEqual(summary['artifacts']['generated_specification'],
+                             '.debug/spec_sync/generated_spec_round2.json')
+            self.assertEqual(summary['artifacts']['specification'], 'agent2/spec_round2.json')
+        else:
+            self.assertEqual(summary['artifacts']['generated_specification'], 'agent2/spec_round2.json')
+            self.assertNotIn('specification', summary['artifacts'])
 
     def recorded_results(self, statuses):
         results = iter(statuses)
 
         def verify(source, directory):
-            return recorded_verifier({'status': next(results)})(source, directory)
+            status = next(results)
+            response = {'status': status}
+            if status == 'unproved':
+                response['reason'] = 'error: resource limit exceeded'
+            return recorded_verifier(response)(source, directory)
 
         return verify
+
+    def test_historical_spec_filename_still_verifies_the_existing_file(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            sample, run, client = self.prepare(Path(temporary))
+            named = run / 'agent2/spec_round2.json'
+            historical = run / 'agent2/spec.json'
+            named.rename(historical)
+            source = run / 'agent2/verification.rs'
+            edited = source.read_bytes() + b'\n// Preserve the historical run edit.\n'
+            source.write_bytes(edited)
+            with patch('Carina_B.carina_b.verifier.RustVerifier.verify',
+                       side_effect=recorded_verifier({'status': 'proved'})) as verify:
+                result = run_stage('verify', sample, run, client)
+            verify.assert_called_once()
+            self.assertTrue(result['input_modified'])
+            self.assertEqual(source.read_bytes(), edited)
+            self.assertEqual(client.calls, [])
+            self.assertFalse(named.exists())
+            self.assertEqual(read_json(run / 'result.json')['artifacts']['generated_specification'],
+                             '.debug/spec_sync/generated_spec_round2.json')
+            self.assertEqual(read_json(run / 'result.json')['artifacts']['specification'], 'agent2/spec.json')
 
     def test_verify_reads_the_current_file_bytes_and_keeps_edits_across_repeats(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -71,7 +113,7 @@ class ManualVerificationTests(unittest.TestCase):
             edited = ('// 手动调整合约与证明额度\r\n' + content.replace('\n', '\r\n')).encode('utf-8')
             source.write_bytes(edited)
             original_program = (run / '.debug/program.rs').read_bytes()
-            original_spec = (run / 'agent2/spec.json').read_bytes()
+            original_spec = (run / 'agent2/spec_round2.json').read_bytes()
             calls = []
             response = recorded_verifier({'status': 'proved'})
 
@@ -87,7 +129,10 @@ class ManualVerificationTests(unittest.TestCase):
             self.assertEqual(calls, [edited, edited])
             self.assertEqual(client.calls, [])
             self.assertEqual((run / '.debug/program.rs').read_bytes(), original_program)
-            self.assertEqual((run / 'agent2/spec.json').read_bytes(), original_spec)
+            synchronized = read_json(run / 'agent2/spec_round2.json')['functions'][0]
+            self.assertIn('requires 1 <= x <= 5,', synchronized['contract'])
+            self.assertEqual(synchronized['attributes'], ['#[verifier::rlimit(20)]'])
+            self.assertEqual((run / '.debug/spec_sync/generated_spec_round2.json').read_bytes(), original_spec)
 
     def test_changed_prompt_does_not_regenerate_or_block_existing_verification_file(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -123,7 +168,7 @@ class ManualVerificationTests(unittest.TestCase):
             self.assertEqual(result['status'], 'unproved')
             self.assertEqual(source.read_bytes(), edited)
             self.assertEqual([stage for stage, _ in client.calls],
-                             ['agent3-repair-PS1', 'agent3-repair-PS3'])
+                             ['agent3-repair-PS3'] * 3)
             self.assertEqual(client.calls[0][1]['source'], content)
             self.assert_input_record(run, result, edited)
             self.assertFalse((run / 'agent3/verification.rs').exists())
@@ -131,6 +176,7 @@ class ManualVerificationTests(unittest.TestCase):
     def test_s1_repair_keeps_manual_body_contract_and_comment(self):
         with tempfile.TemporaryDirectory() as temporary:
             sample, run, client = self.prepare(Path(temporary))
+            client.diagnosis = 'proof_config'
             source = run / 'agent2/verification.rs'
             edited = source.read_text(encoding='utf-8').replace('{ x + 1 }', '{ x + 2 }')
             edited = '// User experiment stays in both inputs.\n' + edited.replace(
@@ -162,6 +208,7 @@ class ManualVerificationTests(unittest.TestCase):
         fixed_spec = 'pub open spec fn expected(x: int) -> int { x + 1 }'
         with tempfile.TemporaryDirectory() as temporary:
             sample, run, client = self.prepare(Path(temporary), spec=broken_spec)
+            client.diagnosis = 'syntax'
             source = run / 'agent2/verification.rs'
             edited = '// Preserve the manual experiment.\n' + source.read_text(encoding='utf-8')
             edited = edited.replace('{ x + 1 }', '{ x + 2 }', 1)
@@ -188,29 +235,33 @@ class ManualVerificationTests(unittest.TestCase):
             self.assertEqual(result['proof_scope'], 'edited_verification_unit')
             self.assertEqual([stage for stage, _ in client.calls], ['agent3-repair-PS2'])
 
-    def test_conflicting_s2_patch_keeps_manual_input_and_initial_diagnostic(self):
+    def test_s2_patch_uses_the_synced_manual_contract_as_its_merge_base(self):
         with tempfile.TemporaryDirectory() as temporary:
             sample, run, client = self.prepare(Path(temporary))
+            client.diagnosis = 'syntax'
             source = run / 'agent2/verification.rs'
             edited = source.read_text(encoding='utf-8').replace(
                 'ensures result == x + 1,', 'ensures result == x + 2,')
             source.write_text(edited, encoding='utf-8')
             client.syntax_repair = {
-                'reason': 'Recorded conflicting contract patch for orchestration testing.',
+                'reason': 'Recorded patch against the synchronized contract for orchestration testing.',
                 'functions': [{'name': 'solve', 'contract':
-                               'requires 0 <= x < 10, ensures result == x + 3,'}],
+                               'requires 0 <= x < 10, ensures (result == x + 2),'}],
             }
             with patch('Carina_B.carina_b.verifier.RustVerifier.verify',
-                       side_effect=self.recorded_results(['spec_error'])) as verify:
-                result = run_stage('verify', sample, run, client)
-            verify.assert_called_once()
+                       side_effect=self.recorded_results(['spec_error', 'unproved'])) as verify:
+                result = run_stage('verify', sample, run, client, repair_iterations=1)
+            self.assertEqual(verify.call_count, 2)
             self.assertEqual(source.read_text(encoding='utf-8'), edited)
-            self.assertEqual(result['status'], 'spec_error')
+            self.assertEqual(result['status'], 'unproved')
             self.assertEqual(result['execution_status'], 'complete')
-            self.assertFalse(result['repair']['applied'])
-            self.assertTrue(result['repair']['conflict'])
+            self.assertTrue(result['repair']['applied'])
+            self.assertFalse(result['repair'].get('conflict', False))
             self.assertEqual(read_json(run / 'result.json')['run_status'], 'complete')
-            self.assertFalse((run / 'agent3/verification.rs').exists())
+            self.assertIn('ensures result == x + 2,',
+                          read_json(run / 'agent2/spec_round2.json')['functions'][0]['contract'])
+            self.assertIn('ensures (result == x + 2),',
+                          (run / 'agent3/verification.rs').read_text(encoding='utf-8'))
             self.assertEqual([stage for stage, _ in client.calls], ['agent3-repair-PS2'])
 
     @unittest.skipUnless(discover_verus(), 'Verus is not installed')

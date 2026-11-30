@@ -1,0 +1,80 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "spec",
+    "contract",
+    "concept_mapping"
+  ],
+  "properties": {
+    "spec": {
+      "type": "string",
+      "description": "需求中的数学定义，使用普通数学形参；允许为空。"
+    },
+    "contract": {
+      "type": "string",
+      "description": "使用 {{symbol}} 占位符及 {{spec}} 数学模块符号的完整抽象 requires、ensures 合约。"
+    },
+    "concept_mapping": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "concept",
+          "spec_symbols"
+        ],
+        "properties": {
+          "concept": {
+            "type": "string",
+            "minLength": 1
+          },
+          "spec_symbols": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "annotations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text",
+          "description"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "proof",
+              "invariant"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "attributes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

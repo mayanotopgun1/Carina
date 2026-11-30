@@ -88,6 +88,78 @@ def mask_source(source: str) -> str:
     return ''.join(chars)
 
 
+def strip_comments(source: str) -> str:
+    """Remove Rust user comments while preserving string literals, line numbers,
+    and internal Carina markers."""
+    if '//' not in source and '/*' not in source:
+        return source
+    out: List[str] = []
+    i, size = 0, len(source)
+    while i < size:
+        if source.startswith('//', i):
+            end = source.find('\n', i)
+            end = size if end < 0 else end
+            comment = source[i:end]
+            if comment.startswith('// _carina_output:'):
+                out.append(comment)
+            i = end
+        elif source.startswith('/*', i):
+            start, depth = i, 1
+            i += 2
+            while i < size and depth:
+                if source.startswith('/*', i):
+                    depth += 1
+                    i += 2
+                elif source.startswith('*/', i):
+                    depth -= 1
+                    i += 2
+                else:
+                    i += 1
+            comment = source[start:i]
+            if comment.startswith('/* carina-ps3-'):
+                out.append(comment)
+            else:
+                newlines = comment.count('\n')
+                out.append('\n' * newlines if newlines else ' ')
+        else:
+            raw = re.match(r'(?:br|cr|r)(#{0,255})"', source[i:])
+            if raw and (i == 0 or not (source[i - 1].isalnum() or source[i - 1] == '_')):
+                end_marker = '"' + raw.group(1)
+                end = source.find(end_marker, i + raw.end())
+                if end < 0:
+                    out.append(source[i:])
+                    break
+                end += len(end_marker)
+                out.append(source[i:end])
+                i = end
+                continue
+            if source[i] == '"':
+                start = i
+                i += 1
+                while i < size:
+                    if source[i] == '\\':
+                        i += 2
+                    elif source[i] == '"':
+                        i += 1
+                        break
+                    else:
+                        i += 1
+                out.append(source[start:min(i, size)])
+            elif source[i] == "'":
+                char = re.match(r"'(?:\\(?:u\{[0-9a-fA-F_]+\}|x[0-9a-fA-F]{2}|.)|[^'\\\n])'", source[i:])
+                if char:
+                    end = i + char.end()
+                    out.append(source[i:end])
+                    i = end
+                else:
+                    out.append("'")
+                    i += 1
+            else:
+                out.append(source[i])
+                i += 1
+    return ''.join(out)
+
+
 def _closing(text: str, start: int, opening: str, closing: str) -> int:
     depth = 0
     for pos in range(start, len(text)):
@@ -210,8 +282,74 @@ def inspect_source(code: str) -> Dict[str, Any]:
     return {'functions': functions, 'source_bytes': len(code.encode('utf-8')), 'has_main': any(fn['name'] == 'main' for fn in functions)}
 
 
+def _type_items(text: str, separator: str = ',') -> List[str]:
+    """Split type/parameter lists without splitting nested Rust types."""
+    items, stack, start = [], [], 0
+    pairs = {'(': ')', '[': ']', '<': '>'}
+    for index, char in enumerate(text):
+        if char in pairs:
+            stack.append(pairs[char])
+        elif char in ')]>':
+            if not stack or stack.pop() != char:
+                raise SourceError('unbalanced Rust interface type')
+        elif char == separator and not stack:
+            items.append(text[start:index].strip())
+            start = index + 1
+    if stack:
+        raise SourceError('unbalanced Rust interface type')
+    items.append(text[start:].strip())
+    return items
+
+
+def _independent_type(text: str) -> bool:
+    """Recognize types whose names survive extraction without shared items."""
+    text = text.strip()
+    primitive = r'(?:bool|char|str|u(?:8|16|32|64|128|size)|i(?:8|16|32|64|128|size)|f(?:32|64))'
+    if re.fullmatch(primitive + r'|String', text):
+        return True
+    reference = re.match(r"&\s*(?:'[A-Za-z_]\w*\s+)?(?:mut\s+)?", text)
+    if reference:
+        return _independent_type(text[reference.end():])
+    if text.startswith('[') and _closing(text, 0, '[', ']') == len(text) - 1:
+        parts = _type_items(text[1:-1], ';')
+        return (_independent_type(parts[0]) and
+                (len(parts) == 1 or len(parts) == 2 and
+                 re.fullmatch(r'[0-9][0-9_]*(?:usize)?', parts[1]) is not None))
+    if text.startswith('(') and _closing(text, 0, '(', ')') == len(text) - 1:
+        parts = _type_items(text[1:-1])
+        if not parts[-1]:
+            parts.pop()
+        return all(_independent_type(part) for part in parts)
+    generic = re.fullmatch(r'(Option|Result|Vec|Box)\s*<(.*)>', text, re.S)
+    if generic:
+        parts = _type_items(generic.group(2))
+        if not parts[-1]:
+            parts.pop()
+        return (len(parts) == (2 if generic.group(1) == 'Result' else 1)
+                and all(_independent_type(part) for part in parts))
+    return False
+
+
+def _independent_interface(signature: str, name: str) -> bool:
+    declaration = re.match(r'fn\s+' + re.escape(name) + r'\s*\(', signature)
+    if declaration is None:
+        return False
+    end = _closing(signature, declaration.end() - 1, '(', ')')
+    tail = signature[end + 1:].strip()
+    if tail and (not tail.startswith('->') or not _independent_type(tail[2:])):
+        return False
+    parameters = _type_items(signature[declaration.end():end])
+    if not parameters[-1]:
+        parameters.pop()
+    for parameter in parameters:
+        binding = re.fullmatch(r'(?:mut\s+)?(?:r#)?[A-Za-z_]\w*\s*:\s*(.+)', parameter, re.S)
+        if binding is None or not _independent_type(binding.group(1)):
+            return False
+    return True
+
+
 def extract_function_source(code: str, name: str) -> str:
-    """Copy one independent top-level primitive-interface function verbatim.
+    """Copy one independent top-level function verbatim.
 
     This first function-scoped path does not reconstruct shared Rust context.
     Imports, type/global declarations, crate attributes and macros therefore
@@ -223,6 +361,8 @@ def extract_function_source(code: str, name: str) -> str:
         raise SourceError('函数级提取要求函数名唯一且存在：' + str(name))
     target = matches[0]
     clean = mask_source(code)
+    body = clean[target['body_start']:target['end_offset']]
+    prints = bool(re.search(r'\b(?:print|println)\s*!', body))
     stack = []
     boundary = 0
     item_start = None
@@ -247,20 +387,30 @@ def extract_function_source(code: str, name: str) -> str:
     if stack or item_start is None:
         raise SourceError('cannot locate a complete top-level Rust function: ' + name)
     context = ''.join(top)
-    if re.search(r'#\s*!\s*\[|\b(?:use|type|struct|enum|trait|impl|mod)\b|'
+    shared_context = re.search(r'#\s*!\s*\[|\b(?:use|type|struct|enum|trait|impl|mod)\b|'
                  r'\b(?:const|static)\s+(?:mut\s+)?(?:r#)?[A-Za-z_]\w*\s*:|'
-                 r'\bextern\s+crate\b|\bmacro_rules\s*!|\b[A-Za-z_]\w*\s*!\s*[({\[]', context):
-        raise SourceError('当前函数级提取支持独立函数；此源码含共享导入、类型、全局声明、crate 属性或宏上下文，尚未支持保留这些依赖')
+                 r'\bextern\s+crate\b|\bmacro_rules\s*!|\b[A-Za-z_]\w*\s*!\s*[({\[]', context)
+    if shared_context:
+        standard_imports_only = False
+        if prints:
+            from .rust_syntax import parse_rust
+            parsed = parse_rust(code)
+            standard_imports_only = all(
+                item['kind'] == 'function' or
+                item['kind'] == 'use' and re.match(r'\s*use\s+(?:::)?std\s*::', item['source'])
+                and not re.search(r'\bas\b|#', item['source'])
+                for item in parsed['items'])
+            standard_imports_only = (standard_imports_only and
+                                     not re.search(r'\bmacro_rules\s*!|#\s*!\s*\[', clean))
+        if not standard_imports_only:
+            raise SourceError('当前函数级提取支持独立函数；此源码含共享导入、类型、全局声明、crate 属性或宏上下文，尚未支持保留这些依赖')
     if re.search(r'#\s*!?\s*\[\s*(?:cfg|cfg_attr)\b', clean):
         raise SourceError('当前函数级提取尚不支持条件编译属性，无法独立保留其配置语义')
-    primitive = r'(?:bool|char|u(?:8|16|32|64|128|size)|i(?:8|16|32|64|128|size)|f(?:32|64))'
     signature = clean[target['start_offset']:target['body_start']].strip()
-    interface = re.fullmatch(r'fn\s+' + re.escape(name) + r'\s*\((.*?)\)\s*(?:->\s*(' + primitive + r'|\(\s*\)))?\s*', signature, re.S)
-    if interface is None or any(not re.fullmatch(r'\s*(?:mut\s+)?(?:r#)?[A-Za-z_]\w*\s*:\s*' + primitive + r'\s*', part)
-                                for part in (interface.group(1).split(',') if interface else []) if part.strip()):
-        raise SourceError('当前函数级提取仅支持原语类型的独立函数接口：' + name)
-    body = clean[target['body_start']:target['end_offset']]
-    if re.search(r'\b(?:fn|cfg)\b|\b[A-Za-z_]\w*\s*!\s*[({\[]', body):
+    if not _independent_interface(signature, name):
+        raise SourceError('当前函数级提取仅支持由内置类型和标准前导类型组成的独立函数接口：' + name)
+    macros = re.findall(r'\b([A-Za-z_]\w*)\s*!\s*[({\[]', body)
+    if re.search(r'\b(?:fn|cfg)\b', body) or any(name not in {'print', 'println'} for name in macros):
         raise SourceError('当前函数级提取尚不支持函数内部的嵌套函数或宏上下文：' + name)
     for fn in inventory['functions']:
         if fn is not target and re.search(r'(?<![\w#])' + re.escape(fn['name']) + r'\b', body):

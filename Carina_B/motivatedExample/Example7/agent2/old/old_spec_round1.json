@@ -1,0 +1,33 @@
+{
+  "spec": "pub open spec fn abs_real(x: real) -> real {\n    if x >= 0.0 { x } else { -x }\n}\n\npub open spec fn max_volume(l: int) -> real {\n    let x = (l as real) / 3.0;\n    x * x * x\n}\n\npub open spec fn error_ok(actual: real, expected: real) -> bool {\n    abs_real(actual - expected) <= 1.0 / 1000000.0\n    || abs_real(actual - expected) <= (1.0 / 1000000.0) * abs_real(expected)\n}",
+  "contract": "requires 1 <= {{L}} && {{L}} <= 1000,\nensures {{spec}}::error_ok({{result}}, {{spec}}::max_volume({{L}})),",
+  "concept_mapping": [
+    {
+      "concept": "输入整数 L，满足 1 ≤ L ≤ 1000",
+      "spec_symbols": [
+        "L"
+      ]
+    },
+    {
+      "concept": "输出的最大体积实数结果",
+      "spec_symbols": [
+        "result"
+      ]
+    },
+    {
+      "concept": "三边之和为 L 时的最大体积 (L/3)^3",
+      "spec_symbols": [
+        "max_volume"
+      ]
+    },
+    {
+      "concept": "输出与期望最大体积的绝对误差或相对误差不超过 10^{-6}",
+      "spec_symbols": [
+        "error_ok",
+        "abs_real"
+      ]
+    }
+  ],
+  "annotations": [],
+  "attributes": []
+}

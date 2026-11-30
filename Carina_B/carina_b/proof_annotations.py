@@ -19,6 +19,10 @@ _OWNED = re.compile(
     r'(.*?)\n/\* carina-ps3-end \*/\n', re.S)
 _PAIRS = {'(': ')', '[': ']', '{': '}'}
 _CLAUSES = re.compile(r'(?:invariant(?:_except_break)?|decreases|ensures|requires)\b')
+_OUTPUT_UNIT_BINDING = re.compile(r'let\s+_carina_output_unit\s*:\s*\(\s*\)\s*=')
+_MACRO_CALL = re.compile(r'\b((?:r#)?[^\W\d]\w*)\s*!\s*[({\[]')
+_PROOF_MACROS = {'seq', 'set', 'map', 'reveal', 'reveal_strlit', 'reveal_with_fuel'}
+_EXPRESSION_KEYWORDS = {'if', 'while', 'match', 'in'}
 
 
 def _owned(source: str):
@@ -188,8 +192,12 @@ def _loop_body(clean: str, start: int, limit: int, kind: str):
             if end >= limit:
                 raise SourceError('PS3 loop extends beyond its function')
             following = _skip(clean, end + 1)
-            if kind != 'loop' and (clean[following:following + 1] in {',', '{'}
-                                    or _CLAUSES.match(clean, following)):
+            if kind != 'loop' and (
+                clean[following:following + 1] == ','
+                or _CLAUSES.match(clean, following)
+                or (clean[following:following + 1] == '{'
+                    and not _complete_loop_head(clean[start:offset], kind))
+            ):
                 offset = end + 1
                 continue
             if kind != 'loop' and (clean[following:following + 1] in {'.', '?', '[', '('}
@@ -253,25 +261,87 @@ def _site_index(source: str, functions: List[str]) -> List[Dict[str, Any]]:
             add(label, name, 'invariant', loop_start, context)
             add(label + '.entry', name, 'proof', loop_start + 1, context + ' { ... }')
 
-        # Register statement starts only where syntax establishes a boundary.
-        # A model cannot move an insertion into a parameter, expression, string
-        # or macro token tree by supplying an arbitrary byte offset.
+        # Register statement and tail-expression starts at every block boundary
+        # so proofs can reference locals defined by `let`, assignments, calls,
+        # or control-flow blocks before any following statement or return value.
+        loop_by_start = {start: (loop_start, loop_end) for start, loop_start, loop_end in loops}
+        macro_by_start = {begin: end_offset for begin, end_offset in macro_ranges}
         statement_number = 0
-        for match in re.finditer(r'\b(?:let|if|while|for|loop|return|break|continue)\b', clean[body + 1:end]):
-            position = body + 1 + match.start()
-            if any(a <= position < b for a, b in macro_ranges):
-                continue
-            previous = clean[body + 1:position].rstrip()
-            if previous and previous[-1] not in '{;}':
-                continue
-            # A block in a closure or control condition is not necessarily a
-            # statement scope. Those cases remain available through loop entry
-            # or the enclosing function entry rather than a guessed location.
-            statement_number += 1
-            line_end = source.find('\n', position)
-            line_end = end if line_end < 0 else min(line_end, end)
-            add(name + '.stmt' + str(statement_number), name, 'proof', position,
-                source[position:line_end])
+        lifted_blocks = []
+
+        def next_statement_pos(pos: int, limit: int) -> int:
+            cursor = pos
+            while cursor < limit:
+                char = clean[cursor]
+                if char.isspace():
+                    cursor += 1
+                    continue
+                if cursor in macro_by_start:
+                    cursor = macro_by_start[cursor]
+                    continue
+                if cursor in loop_by_start:
+                    loop_start, loop_end = loop_by_start[cursor]
+                    scan_block(loop_start, loop_end)
+                    following = _skip(clean, loop_end + 1)
+                    if following < limit and clean[following] == ';':
+                        return _skip(clean, following + 1)
+                    if following < limit and (
+                        clean[following] in '.?[(+-*/%&|^<>=!'
+                        or re.match(r'else\b', clean[following:])
+                    ):
+                        cursor = following
+                        continue
+                    return following
+                if char in '([':
+                    cursor = _close(clean, cursor) + 1
+                    continue
+                if char == ';':
+                    return _skip(clean, cursor + 1)
+                if char == '{':
+                    sub_end = _close(clean, cursor)
+                    prefix = clean[pos:cursor].strip()
+                    is_match = bool(re.match(r'match\b', prefix))
+                    is_if = bool(re.match(r'(?:if|else\s+if|else)\b', prefix))
+                    is_block = (not prefix or prefix in {'unsafe', 'proof'} or is_if)
+                    if _OUTPUT_UNIT_BINDING.fullmatch(prefix):
+                        lifted_blocks.append((cursor, sub_end))
+                    elif is_block and not is_match:
+                        scan_block(cursor, sub_end)
+                    following = _skip(clean, sub_end + 1)
+                    if is_if and following < limit and re.match(r'else\b', clean[following:]):
+                        cursor = following
+                        continue
+                    if (is_block or is_match) and following < limit and clean[following] == ';':
+                        return _skip(clean, following + 1)
+                    if (is_block or is_match) and (
+                        following >= limit or clean[following] not in '.?[(+-*/%&|^<>=!,'
+                    ):
+                        return following
+                    cursor = following
+                    continue
+                cursor += 1
+            return limit
+
+        def scan_block(block_start: int, block_end: int) -> None:
+            nonlocal statement_number
+            pos = _skip(clean, block_start + 1)
+            while pos < block_end:
+                if clean[pos] == ';':
+                    pos = _skip(clean, pos + 1)
+                    continue
+                if not any(a <= pos < b for a, b in macro_ranges):
+                    statement_number += 1
+                    line_end = source.find('\n', pos)
+                    line_end = block_end if line_end < 0 else min(line_end, block_end)
+                    add(name + '.stmt' + str(statement_number), name, 'proof', pos,
+                        source[pos:line_end])
+                pos = next_statement_pos(pos, block_end)
+
+        scan_block(body, end)
+        # Append locations inside the stdout wrapper so old statement IDs
+        # still identify the same positions outside the lifted block.
+        for block_start, block_end in lifted_blocks:
+            scan_block(block_start, block_end)
     return sites
 
 
@@ -298,15 +368,35 @@ def _validate_fragment(text: str, kind: str) -> None:
     if re.search(r'\b(?:return|break|continue|fn|mod|use|impl|struct|enum|trait|'
                  r'const|static|extern|exec|unsafe|cfg|cfg_attr)\b', clean):
         raise SourceError('PS3 annotation contains executable control flow or source items')
+    local_mut_vars = set()
+    if kind == 'proof':
+        for decl in re.finditer(
+            r'(?:^|[;{}])\s*let\s+(?:ghost\s+mut|mut\s+ghost|ghost)\s+((?:r#)?[A-Za-z_]\w*)\b',
+            clean,
+        ):
+            local_mut_vars.add(decl.group(1))
     for assignment in re.finditer(r'(?<![<>=!])(?:[+*/%&|^-])?=(?!=|>)', clean):
-        # A ghost-local binding inside a proof block introduces no assignment
-        # to implementation state. Other assignments are not annotation data.
+        # A ghost-local binding or reassignment to a locally declared ghost
+        # variable inside a proof block cannot mutate implementation state.
         prefix = clean[:assignment.start()]
         declaration = re.search(r'(?:^|[;{}])\s*let\s+(?:ghost\s+)?(?:mut\s+)?'
                                 r'(?:r#)?[A-Za-z_]\w*\s*(?::[^=;{}]+)?\s*$', prefix)
-        if kind != 'proof' or declaration is None or assignment.group() != '=':
-            raise SourceError('PS3 annotation contains an assignment')
-    if re.search(r'\b[A-Za-z_]\w*\s*!(?![=])', clean):
+        lhs_var = re.search(r'(?:^|[;{}])\s*((?:r#)?[A-Za-z_]\w*)\s*$', prefix)
+        if kind == 'proof' and declaration is not None and assignment.group() == '=':
+            continue
+        if kind == 'proof' and lhs_var is not None and lhs_var.group(1) in local_mut_vars:
+            continue
+        raise SourceError('PS3 annotation contains an assignment')
+    # A loop clause header and Rust control-flow keywords can be followed by
+    # a negated expression, including one that starts with a parenthesis.
+    loop_clause = _CLAUSES.match(clean) if kind == 'invariant' else None
+    macro_text = clean[loop_clause.end():] if loop_clause else clean
+    for match in _MACRO_CALL.finditer(macro_text):
+        name = match.group(1)
+        macro_name = name[2:] if name.startswith('r#') else name
+        if name not in _EXPRESSION_KEYWORDS and macro_name not in _PROOF_MACROS:
+            raise SourceError('PS3 annotation contains a macro invocation')
+    if re.search(r'\bmacro_rules\s*!\s*(?:r#)?[^\W\d]\w*\s*[({\[]', clean):
         raise SourceError('PS3 annotation contains a macro invocation')
     if not clean:
         raise SourceError('PS3 annotation contains only comments or whitespace')
@@ -335,15 +425,20 @@ def _validate_fragment(text: str, kind: str) -> None:
         position = _skip(clean, position)
         if position >= len(clean):
             break
-        token = re.match(r'(assert|proof)\b', clean[position:])
+        token = re.match(r'(assert|proof|reveal(?:_strlit|_with_fuel)?)\b', clean[position:])
         if token is None:
             raise SourceError('PS3 proof annotation must consist of assert or proof statements')
         position = _skip(clean, position + token.end())
-        opening = '(' if token.group(1) == 'assert' else '{'
+        kind_kw = token.group(1)
+        opening = '{' if kind_kw == 'proof' else '('
         if clean[position:position + 1] != opening:
             raise SourceError('PS3 proof annotation has an incomplete proof statement')
         position = _skip(clean, _close(clean, position) + 1)
-        if token.group(1) == 'assert' and re.match(r'by\b', clean[position:]):
+        if kind_kw.startswith('reveal'):
+            if clean[position:position + 1] != ';':
+                raise SourceError('PS3 reveal annotation requires a terminating semicolon')
+            position += 1
+        elif kind_kw == 'assert' and re.match(r'by\b', clean[position:]):
             position = _skip(clean, position + 2)
             prover = False
             if clean[position:position + 1] == '(':

@@ -1,0 +1,31 @@
+{
+  "spec": "pub open spec fn abs_real(x: real) -> real {\n    if x >= 0.0 { x } else { -x }\n}\n\npub open spec fn volume(a: real, b: real, c: real) -> real {\n    a * b * c\n}\n\npub open spec fn valid_sides(a: real, b: real, c: real, l: int) -> bool {\n    a > 0.0 && b > 0.0 && c > 0.0 && a + b + c == l as real\n}\n\npub open spec fn max_volume(l: int) -> real {\n    (l as real / 3.0) * (l as real / 3.0) * (l as real / 3.0)\n}",
+  "contract": "requires 1 <= {{l}} && {{l}} <= 1000,\nensures {{result}} == {{spec}}::max_volume({{l}}),\nensures {{spec}}::abs_real({{result}} - {{spec}}::max_volume({{l}})) <= 1.0 / 1000000.0,",
+  "concept_mapping": [
+    {
+      "concept": "输入的整数 L",
+      "spec_symbols": [
+        "l"
+      ]
+    },
+    {
+      "concept": "程序输出的最大体积实数结果",
+      "spec_symbols": [
+        "result"
+      ]
+    }
+  ],
+  "annotations": [
+    {
+      "kind": "proof",
+      "text": "assert({{spec}}::valid_sides(({{l}} as real) / 3.0, ({{l}} as real) / 3.0, ({{l}} as real) / 3.0, {{l}}));",
+      "description": "验证三条边长均为正实数且三边之和等于 L。"
+    },
+    {
+      "kind": "proof",
+      "text": "assert({{spec}}::volume(({{l}} as real) / 3.0, ({{l}} as real) / 3.0, ({{l}} as real) / 3.0) == {{spec}}::max_volume({{l}}));",
+      "description": "验证三边相等时取得的体积正是最大体积 (L/3)^3。"
+    }
+  ],
+  "attributes": []
+}

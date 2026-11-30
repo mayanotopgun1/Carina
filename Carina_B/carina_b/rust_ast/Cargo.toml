@@ -1,0 +1,11 @@
+[package]
+name = "carina-rust-ast"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+syn = { version = "=2.0.111", features = ["full", "visit", "extra-traits"] }
+proc-macro2 = { version = "=1.0.103", features = ["span-locations"] }
+serde_json = "=1.0.145"
+

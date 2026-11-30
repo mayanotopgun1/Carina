@@ -1,0 +1,47 @@
+{
+  "functions": [
+    {
+      "name": "solve",
+      "spec": "pub open spec fn valid_input(a: int, b: int, c: int, k: int) -> bool {\n    0 <= a && 0 <= b && 0 <= c &&\n    1 <= k && k <= a + b + c &&\n    k <= 2 * a + b &&\n    a + b + c <= 2000000000\n}\n\npub open spec fn max_sum(a: int, b: int, c: int, k: int) -> int {\n    let ones = if k < a { k } else { a };\n    let negatives = if k > a + b { k - a - b } else { 0 };\n    ones - negatives\n}",
+      "concept_mapping": [
+        {
+          "concept": "A：写有整数 1 的卡片数量",
+          "spec_symbols": [
+            "valid_input.a",
+            "max_sum.a"
+          ]
+        },
+        {
+          "concept": "B：写有整数 0 的卡片数量",
+          "spec_symbols": [
+            "valid_input.b",
+            "max_sum.b"
+          ]
+        },
+        {
+          "concept": "C：写有整数 -1 的卡片数量",
+          "spec_symbols": [
+            "valid_input.c",
+            "max_sum.c"
+          ]
+        },
+        {
+          "concept": "K：选取的卡片数量",
+          "spec_symbols": [
+            "valid_input.k",
+            "max_sum.k"
+          ]
+        },
+        {
+          "concept": "所选 K 张卡片上数字之和的最大可能值",
+          "spec_symbols": [
+            "max_sum.result"
+          ]
+        }
+      ],
+      "contract": "requires\n    _carina_spec_solve::valid_input(a as int, b as int, c as int, k as int),\nensures\n    result as int == _carina_spec_solve::max_sum(a as int, b as int, c as int, k as int),",
+      "attributes": [],
+      "signature": "fn solve(a: u64, b: u64, c: u64, k: u64) -> (result: u64)"
+    }
+  ]
+}

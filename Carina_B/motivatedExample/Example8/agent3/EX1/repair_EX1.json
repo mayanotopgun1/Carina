@@ -1,0 +1,9 @@
+{
+  "functions": [
+    {
+      "name": "solve",
+      "spec": "pub open spec fn c_pairs(c_count: int) -> int {\n    c_count / 2\n}\n\npub open spec fn feasible_conversion(s_count: int, c_count: int, groups: int, conversions: int) -> bool {\n    0 <= conversions &&\n    conversions <= c_count / 2 &&\n    groups <= s_count + conversions &&\n    2 * groups <= c_count - 2 * conversions\n}\n\npub open spec fn feasible_group_count(s_count: int, c_count: int, groups: int) -> bool {\n    exists|conversions: int|\n        #[trigger] feasible_conversion(s_count, c_count, groups, conversions)\n}\n\npub open spec fn max_scc_groups(s_count: int, c_count: int) -> int {\n    if c_count <= 1 {\n        0\n    } else if s_count * 2 >= c_count {\n        c_count / 2\n    } else {\n        s_count + (c_count - s_count * 2) / 4\n    }\n}"
+    }
+  ],
+  "annotations": []
+}

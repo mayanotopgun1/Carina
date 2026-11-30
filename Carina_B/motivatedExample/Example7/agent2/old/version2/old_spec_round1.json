@@ -1,0 +1,20 @@
+{
+  "spec": "pub open spec fn volume(a: real, b: real, c: real) -> real {\n    a * b * c\n}\n\npub open spec fn feasible_sides(l: int, a: real, b: real, c: real) -> bool {\n    a > 0.0 && b > 0.0 && c > 0.0 && a + b + c == (l as real)\n}\n\npub open spec fn optimal_side(l: int) -> real {\n    (l as real) / 3.0\n}\n\npub open spec fn max_volume(l: int) -> real {\n    volume(optimal_side(l), optimal_side(l), optimal_side(l))\n}\n\npub open spec fn abs_real(x: real) -> real {\n    if x >= 0.0 { x } else { -x }\n}\n\npub open spec fn approx_equal(a: real, b: real) -> bool {\n    abs_real(a - b) <= 0.000001 || abs_real(a - b) <= 0.000001 * abs_real(b)\n}",
+  "contract": "requires 1 <= {{l}} <= 1000,\nensures {{spec}}::approx_equal({{result}}, {{spec}}::max_volume({{l}})),",
+  "concept_mapping": [
+    {
+      "concept": "输入整数 L，满足 1 ≤ L ≤ 1000",
+      "spec_symbols": [
+        "l"
+      ]
+    },
+    {
+      "concept": "输出满足精度要求的最大体积实数结果",
+      "spec_symbols": [
+        "result"
+      ]
+    }
+  ],
+  "annotations": [],
+  "attributes": []
+}

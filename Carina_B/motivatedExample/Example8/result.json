@@ -1,0 +1,186 @@
+{
+  "tool": "Carina_B",
+  "sample_id": "s684778601",
+  "row": 118895,
+  "verification": {
+    "unit": "/home/laix/allStudy/Study0907/Carina_B/runs/run16/agent2/verification.rs",
+    "log": "/home/laix/allStudy/Study0907/Carina_B/runs/run16/agent2/verification.log",
+    "proof_scope": "selected_source_function",
+    "program_proved": false,
+    "proven": null,
+    "counts": {
+      "verified": 0,
+      "proved": 0,
+      "errors": 0,
+      "total": 0
+    },
+    "status": "spec_error",
+    "reason": "Verus 检查输入时发现语法、类型或名称等错误，尚未取得有效的证明结论：error: expected `!`",
+    "execution_status": "complete",
+    "verification_outcome": "inconclusive",
+    "command": [
+      "/home/laix/allStudy/Study0907/Carina_B/.tools/verus",
+      "/home/laix/allStudy/Study0907/Carina_B/runs/run16/agent2/verification.rs",
+      "--crate-type",
+      "lib"
+    ],
+    "returncode": 1,
+    "duration_seconds": 0.071505,
+    "input_sha256": "41e5ccaaa802f2d4b4ba2b88c590318743442f943caf0676d6f25d7272e8fbc6",
+    "input_modified": false,
+    "binding_coverage": {
+      "complete": true,
+      "all_goals_covered": true,
+      "scope": "selected_function_goals",
+      "bound": {
+        "contract": [
+          "solve"
+        ]
+      },
+      "unbound": [],
+      "outside_scope": [],
+      "excluded": [],
+      "reason": ""
+    },
+    "contracted_functions": [
+      "solve"
+    ],
+    "scope": "generated_function_contracts",
+    "whole_program_requirement_proved": false,
+    "target_function": "solve",
+    "source_lines": {
+      "start": 7,
+      "end": 21
+    },
+    "repair": {
+      "iterations": 0,
+      "max_iterations": 0,
+      "applied": false,
+      "stop_reason": "disabled"
+    },
+    "cheat": {
+      "enabled": true,
+      "entered": true,
+      "iterations": 2,
+      "max_iterations": 3,
+      "stop_reason": "proved"
+    }
+  },
+  "dataset_baseline": {
+    "correctness": true,
+    "s_id": "s684778601",
+    "p_id": "p03797",
+    "status": "Accepted"
+  },
+  "artifacts": {
+    "requirement": "agent1/requirement.md",
+    "req_json": "agent1/req.json",
+    "specification": "agent2/spec_round2.json",
+    "verification_source": "agent2/verification.rs",
+    "verification_log": "agent2/verification.log",
+    "cheat_verification_source": "agent3/EX1/verification.rs",
+    "cheat_verification_log": "agent3/EX1/verification.log",
+    "cheat_decision": "agent3/EX1/round2/repair_EX1.json",
+    "translated_requirement": "agent4/requirement.md",
+    "translated_req_json": "agent4/req.json",
+    "drift_report": "agent5/drift.md",
+    "drift_json": "agent5/drift.json",
+    "test_report": "agent6/report.md",
+    "test_execution": "agent6/execution.json"
+  },
+  "all_paths_correct": null,
+  "target_function": "solve",
+  "cheat": {
+    "enabled": true,
+    "entered": true,
+    "iterations": 2,
+    "max_iterations": 3,
+    "stop_reason": "proved"
+  },
+  "cheat_verification": {
+    "unit": "/home/laix/allStudy/Study0907/Carina_B/runs/run16/agent3/EX1/round2/verification.rs",
+    "log": "/home/laix/allStudy/Study0907/Carina_B/runs/run16/agent3/EX1/round2/verification.log",
+    "proof_scope": "cheat_contracts",
+    "program_proved": false,
+    "proven": true,
+    "counts": {
+      "verified": 1,
+      "proved": 1,
+      "errors": 0,
+      "total": 1
+    },
+    "status": "proved",
+    "execution_status": "complete",
+    "verification_outcome": "proved",
+    "reason": "Verus 已证明本次提交的验证目标；整程序需求是否成立仍取决于合约覆盖范围",
+    "command": [
+      "/home/laix/allStudy/Study0907/Carina_B/.tools/verus",
+      "/home/laix/allStudy/Study0907/Carina_B/runs/run16/agent3/EX1/round2/verification.rs",
+      "--crate-type",
+      "lib"
+    ],
+    "returncode": 0,
+    "duration_seconds": 0.835586,
+    "contracted_functions": [
+      "solve"
+    ],
+    "scope": "generated_function_contracts",
+    "target_function": "solve",
+    "source_lines": {
+      "start": 7,
+      "end": 21
+    },
+    "input_modified": false,
+    "binding_coverage": {
+      "complete": true,
+      "all_goals_covered": true,
+      "scope": "selected_function_goals",
+      "bound": {
+        "contract": [
+          "solve"
+        ]
+      },
+      "unbound": [],
+      "outside_scope": [],
+      "excluded": [],
+      "reason": ""
+    },
+    "input_sha256": "38a53e52bebb24cd28ce210fce64c11e066f6f887d265aba22a1222b021131f5",
+    "verification_mode": "cheat",
+    "cheat_mode": true,
+    "requirements_fidelity": false,
+    "whole_program_requirement_proved": false,
+    "cheat": {
+      "strategy": "EX1",
+      "label": "作弊修复",
+      "iterations": 2,
+      "max_iterations": 3,
+      "applied": true,
+      "decision": "agent3/EX1/round2/repair_EX1.json",
+      "stop_reason": "proved"
+    }
+  },
+  "drift": {
+    "verdict": "consistent",
+    "summary": "最终规约对最大 Scc 组数的分支公式与初始规约在整数域上等价，未发现实质语义偏移。",
+    "differences": 0,
+    "sources": {
+      "baseline_requirement": "agent1/req.json",
+      "initial_spec": "agent2/spec_round2.json",
+      "final_spec": "agent3/EX1/spec.json",
+      "translated_requirement": "agent4/req.json"
+    }
+  },
+  "test_verification": {
+    "outcome": "skipped",
+    "reason": "Agent5 判定当前验证范围内无实质语义偏移，无需构造反例测试",
+    "summary": {
+      "total": 0,
+      "passed": 0,
+      "counterexamples": 0,
+      "compile_errors": 0
+    }
+  },
+  "run_status": "complete",
+  "run": "/home/laix/allStudy/Study0907/Carina_B/runs/run16"
+}

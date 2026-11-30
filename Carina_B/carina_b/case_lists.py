@@ -49,8 +49,11 @@ def load_case_list(name: str, path: Path) -> Dict[str, Any]:
         if row in rows:
             raise ValueError(f'名单 {name} 的 row 不能重复: {row}')
         rows.add(row)
-        for field in ('sample_id', 'function'):
-            value = case.get(field)
-            if not isinstance(value, str) or not value.strip():
-                raise ValueError(f'名单 {name} 第 {index + 1} 条 case 缺少非空 {field}')
+        sid = case.get('sample_id')
+        if not isinstance(sid, str) or not sid.strip():
+            raise ValueError(f'名单 {name} 第 {index + 1} 条 case 缺少非空 sample_id')
+        if 'function' in case:
+            fn = case.get('function')
+            if not isinstance(fn, str) or not fn.strip():
+                raise ValueError(f'名单 {name} 第 {index + 1} 条 case 缺少非空 function')
     return manifest

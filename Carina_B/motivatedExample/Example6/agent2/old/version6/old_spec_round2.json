@@ -1,0 +1,55 @@
+{
+  "functions": [
+    {
+      "name": "solve",
+      "spec": "pub enum FizzBuzzItem {\n    Number(int),\n    Fizz,\n    Buzz,\n    FizzBuzz,\n}\n\npub open spec fn valid_n(n: int) -> bool {\n    1 <= n && n <= 1000000\n}\n\npub open spec fn fizzbuzz_item(i: int) -> FizzBuzzItem\n    recommends i >= 1\n{\n    if i % 15 == 0 {\n        FizzBuzzItem::FizzBuzz\n    } else if i % 3 == 0 {\n        FizzBuzzItem::Fizz\n    } else if i % 5 == 0 {\n        FizzBuzzItem::Buzz\n    } else {\n        FizzBuzzItem::Number(i)\n    }\n}\n\npub open spec fn numeric_value(i: int) -> int\n    recommends i >= 1\n{\n    match fizzbuzz_item(i) {\n        FizzBuzzItem::Number(v) => v,\n        _ => 0,\n    }\n}\n\npub open spec fn fizzbuzz_sum(n: int) -> int\n    decreases n\n{\n    if n <= 0 {\n        0\n    } else {\n        fizzbuzz_sum(n - 1) + numeric_value(n)\n    }\n}\n\npub open spec fn correct_result(n: int, result: int) -> bool {\n    valid_n(n) && result == fizzbuzz_sum(n)\n}",
+      "concept_mapping": [
+        {
+          "concept": "合法输入整数 N",
+          "spec_symbols": [
+            "valid_n.n"
+          ]
+        },
+        {
+          "concept": "输入整数 N",
+          "spec_symbols": [
+            "fizzbuzz_sum.n",
+            "correct_result.n"
+          ]
+        },
+        {
+          "concept": "FizzBuzz 序列第 i 项 a_i",
+          "spec_symbols": [
+            "fizzbuzz_item.i",
+            "fizzbuzz_item.result"
+          ]
+        },
+        {
+          "concept": "第 i 项的数值项取值，非数值项不计入和",
+          "spec_symbols": [
+            "numeric_value.i",
+            "numeric_value.result"
+          ]
+        },
+        {
+          "concept": "前 N 项中所有数值项的和",
+          "spec_symbols": [
+            "fizzbuzz_sum.n",
+            "fizzbuzz_sum.result"
+          ]
+        },
+        {
+          "concept": "正确输出整数结果",
+          "spec_symbols": [
+            "correct_result.result",
+            "fizzbuzz_sum.result"
+          ]
+        }
+      ],
+      "contract": "requires\n    _carina_spec_solve::valid_n(n as int),\nensures\n    _carina_spec_solve::correct_result(n as int, result as int),",
+      "attributes": [
+        "#[verifier::nonlinear]"
+      ]
+    }
+  ]
+}

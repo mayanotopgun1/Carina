@@ -1,0 +1,64 @@
+{
+  "unit": "/home/laix/allStudy/Study0907/Carina_B/runs/run16/agent2/verification.rs",
+  "log": "/home/laix/allStudy/Study0907/Carina_B/runs/run16/agent2/verification.log",
+  "proof_scope": "selected_source_function",
+  "program_proved": false,
+  "proven": null,
+  "counts": {
+    "verified": 0,
+    "proved": 0,
+    "errors": 0,
+    "total": 0
+  },
+  "status": "spec_error",
+  "reason": "Verus 检查输入时发现语法、类型或名称等错误，尚未取得有效的证明结论：error: expected `!`",
+  "execution_status": "complete",
+  "verification_outcome": "inconclusive",
+  "command": [
+    "/home/laix/allStudy/Study0907/Carina_B/.tools/verus",
+    "/home/laix/allStudy/Study0907/Carina_B/runs/run16/agent2/verification.rs",
+    "--crate-type",
+    "lib"
+  ],
+  "returncode": 1,
+  "duration_seconds": 0.071505,
+  "input_sha256": "41e5ccaaa802f2d4b4ba2b88c590318743442f943caf0676d6f25d7272e8fbc6",
+  "input_modified": false,
+  "binding_coverage": {
+    "complete": true,
+    "all_goals_covered": true,
+    "scope": "selected_function_goals",
+    "bound": {
+      "contract": [
+        "solve"
+      ]
+    },
+    "unbound": [],
+    "outside_scope": [],
+    "excluded": [],
+    "reason": ""
+  },
+  "contracted_functions": [
+    "solve"
+  ],
+  "scope": "generated_function_contracts",
+  "whole_program_requirement_proved": false,
+  "target_function": "solve",
+  "source_lines": {
+    "start": 7,
+    "end": 21
+  },
+  "repair": {
+    "iterations": 0,
+    "max_iterations": 0,
+    "applied": false,
+    "stop_reason": "disabled"
+  },
+  "cheat": {
+    "enabled": true,
+    "entered": true,
+    "iterations": 2,
+    "max_iterations": 3,
+    "stop_reason": "proved"
+  }
+}

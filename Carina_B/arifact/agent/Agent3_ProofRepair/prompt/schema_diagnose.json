@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": ["syntax", "proof_config", "proof_completion", "other"]
+    }
+  },
+  "required": ["kind"],
+  "additionalProperties": false
+}

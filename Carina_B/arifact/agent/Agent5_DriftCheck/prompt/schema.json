@@ -1,0 +1,75 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdict", "summary", "differences"],
+  "properties": {
+    "verdict": {
+      "type": "string",
+      "enum": ["consistent", "inconsistent", "uncertain"],
+      "description": "初步一致性判断。"
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "description": "一句话中文总结是否存在语义偏移及核心原因。"
+    },
+    "differences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "category",
+          "severity",
+          "baseline_behavior",
+          "final_behavior",
+          "spec_evolution",
+          "likely_cause",
+          "test_hint"
+        ],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "category": {
+            "type": "string",
+            "enum": [
+              "precondition_strengthened",
+              "postcondition_weakened",
+              "condition_omitted",
+              "algorithm_mismatch",
+              "other_drift"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["high", "medium", "low"]
+          },
+          "baseline_behavior": {"type": "string", "minLength": 1},
+          "final_behavior": {"type": "string", "minLength": 1},
+          "spec_evolution": {"type": "string", "minLength": 1},
+          "likely_cause": {
+            "type": "string",
+            "enum": [
+              "implementation_bug",
+              "spec_limitation",
+              "scope_exclusion",
+              "unclear"
+            ]
+          },
+          "test_hint": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["target_condition", "suggested_inputs"],
+            "properties": {
+              "target_condition": {"type": "string", "minLength": 1},
+              "suggested_inputs": {
+                "type": "array",
+                "items": {"type": "string", "minLength": 1}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

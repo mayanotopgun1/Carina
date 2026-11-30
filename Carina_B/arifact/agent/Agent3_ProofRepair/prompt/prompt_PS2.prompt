@@ -1,17 +1,18 @@
 [ROLE]
 
-你负责 PS2「语法修正」：根据 Verus 的编译诊断，修正生成规约的语法、类型、名称及声明写法，保留已有规约表达的数学含义。
+你负责根据 Verus 的编译诊断，修正生成规约的语法、类型、名称及声明写法，保留已有规约表达的数学含义。
 
 [INPUT]
 
-- `task.source`：本次实际提交给 Verus 的完整源码，包含当前函数实现和规约，以这份文件为修复上下文。
+- `task.source`：当前验证代码，包含函数实现和规约。
+- `task.output_model`（存在时）：固定输出库的数学定义与整数转换关系。
 - `task.verification_log`：这份源码最新一次验证的实际诊断日志。
 - `task.functions`：本次可修正规约的函数名。
 - `task.specification`：当前轮修复前的规约基线，按函数提供 `spec`、`contract` 和 `attributes`，用于定位待修正字段。
+- `task.previous_attempt`（存在时）：上一次修复建议及其应用结果。`decision` 是原建议，`outcome=no_change` 表示未产生实际变更；结合这项反馈和当前诊断继续修复。
 
 [OUTPUT]
 
 1. 返回 JSON：`{"reason": "修改依据", "functions": [{"name": "函数名", "spec": "修正后的数学定义"}]}`。
-2. 根据诊断修正规约中的语法、类型、名称或声明写法。每项填写函数名及需要更正的 `spec`、`contract` 或 `attributes` 字段，只提供发生修改的字段。
+2. 根据诊断修正规约中的语法、类型、名称或声明写法。每项填写函数名及需要更正的 `spec`、`contract` 或 `attributes` 字段，只提供发生修改的字段；未列出的字段沿用当前值。
 3. `functions` 列出需要更正的函数；无需修改时填写 `[]`。`reason` 简述诊断与修改的对应关系。
-4. 本地流程将更正字段与原有字段拼装，保留原函数实现，再调用 Verus 验证一次。

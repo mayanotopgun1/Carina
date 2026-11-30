@@ -5,9 +5,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from Carina_B.carina_b.dataset import load_sample
+from Carina_B.carina_b.dataset import digest, load_sample
 from Carina_B.carina_b.selection import select_sample
-from Carina_B.carina_b.storage import allocate_run, initialize_run, read_json
+from Carina_B.carina_b.storage import allocate_run, initialize_run, read_json, write_json
 
 
 class CaseSelectionTests(unittest.TestCase):
@@ -95,6 +95,46 @@ class CaseSelectionTests(unittest.TestCase):
         explicit = select_sample(self.dataset, row=1)
         self.assertNotEqual(explicit.identity['fingerprint'], original.identity['fingerprint'])
         self.assertEqual(select_sample(self.dataset).identity, explicit.identity)
+
+    def test_reading_an_explicit_run_without_remembering_keeps_the_active_input(self):
+        original = load_sample(self.dataset, 2)
+        run = allocate_run()
+        initialize_run(run, original)
+        other = self.root / 'other.jsonl'
+        other.write_bytes(self.dataset.read_bytes())
+        select_sample(self.dataset, row=0)
+        select_sample(other, row=1)
+        state = self.runs / '.current_case.json'
+        before = state.read_bytes()
+        selected = select_sample(run=run, remember=False)
+        self.assertEqual(selected.identity, original.identity)
+        self.assertEqual(state.read_bytes(), before)
+        self.assertEqual(read_json(state)['_active_input'], str(other.resolve()))
+
+    def test_reading_a_run_without_remembering_does_not_create_a_current_case(self):
+        original = load_sample(self.dataset, 2)
+        run = allocate_run()
+        initialize_run(run, original)
+        selected = select_sample(run=run, remember=False)
+        self.assertEqual(selected.identity, original.identity)
+        self.assertFalse((self.runs / '.current_case.json').exists())
+
+    def test_named_selection_without_remembering_does_not_advance_saved_progress(self):
+        select_sample(self.dataset, row=2)
+        manifest = {'name': 'list1', 'dataset': str(self.dataset), 'cases': [
+            {'row': 1, 'sample_id': 'case-1', 'function': 'main'},
+            {'row': 0, 'sample_id': 'case-0', 'function': 'main'},
+        ]}
+        state = self.runs / '.current_case.json'
+        saved = read_json(state)
+        saved[str(self.dataset.resolve())]['case_lists'] = {
+            'list1': {'next_index': 0, 'fingerprint': digest(manifest)}}
+        write_json(state, saved)
+        before = state.read_bytes()
+        with patch('Carina_B.carina_b.selection.load_case_list', return_value=manifest):
+            selected = select_sample(self.dataset, change=True, case_list='list1', remember=False)
+        self.assertEqual((selected.row, selected.function), (1, 'main'))
+        self.assertEqual(state.read_bytes(), before)
 
     def test_clean_removes_runs_and_keeps_current_case_selection(self):
         selected = select_sample(self.dataset, row=2)

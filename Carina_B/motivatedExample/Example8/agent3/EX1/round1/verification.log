@@ -1,0 +1,12 @@
+error: could not automatically infer triggers for this quantifier; use `#[trigger]` annotations to manually mark trigger terms instead
+  --> /home/laix/allStudy/Study0907/Carina_B/runs/run16/agent3/EX1/round1/verification.rs:38:5
+   |
+38 | /     exists|conversions: int|
+39 | |         0 <= conversions &&
+40 | |         conversions <= c_count / 2 &&
+41 | |         groups <= s_count + conversions &&
+42 | |         2 * groups <= c_count - 2 * conversions
+   | |_______________________________________________^
+
+error: aborting due to 1 previous error
+

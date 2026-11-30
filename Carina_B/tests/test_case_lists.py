@@ -299,6 +299,18 @@ class CaseListTests(unittest.TestCase):
         self.assertEqual(self.state.read_bytes(), before)
         self.assertEqual(select_sample(self.dataset, change=True, case_list='list1').row, 0)
 
+    def test_whole_program_list_entries_without_function_field_advance_cleanly(self):
+        self.write_list('eval100', cases=[
+            {'row': 2, 'sample_id': 'case-2'},
+            {'row': 0, 'sample_id': 'case-0'},
+        ])
+        first = select_sample(self.dataset, change=True, case_list='eval100')
+        self.assertEqual(first.row, 2)
+        self.assertIsNone(first.function)
+        second = select_sample(self.dataset, change=True, case_list='eval100')
+        self.assertEqual(second.row, 0)
+        self.assertIsNone(second.function)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,0 +1,40 @@
+{
+  "spec": "pub open spec fn is_valid_n(n: int) -> bool {\n    1 <= n && n <= 1000000\n}\n\npub open spec fn is_numeric_term(i: int) -> bool {\n    !(i % 3 == 0) && !(i % 5 == 0)\n}\n\npub open spec fn numeric_contribution(i: int) -> int {\n    if is_numeric_term(i) { i } else { 0 }\n}\n\npub open spec fn fizzbuzz_sum(n: int) -> int\n    decreases n\n{\n    if n <= 0 {\n        0\n    } else {\n        fizzbuzz_sum(n - 1) + numeric_contribution(n)\n    }\n}",
+  "concept_mapping": [
+    {
+      "concept": "输入整数 N",
+      "spec_symbols": [
+        "is_valid_n.n",
+        "fizzbuzz_sum.n"
+      ]
+    },
+    {
+      "concept": "N 的合法范围 1 ≤ N ≤ 10^6",
+      "spec_symbols": [
+        "is_valid_n.n",
+        "is_valid_n.result"
+      ]
+    },
+    {
+      "concept": "下标 i",
+      "spec_symbols": [
+        "is_numeric_term.i"
+      ]
+    },
+    {
+      "concept": "数值项 a_i = i 的贡献",
+      "spec_symbols": [
+        "is_numeric_term.i",
+        "numeric_contribution.i",
+        "numeric_contribution.result"
+      ]
+    },
+    {
+      "concept": "前 N 项中所有数值项的和",
+      "spec_symbols": [
+        "fizzbuzz_sum.n",
+        "fizzbuzz_sum.result"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "functions": [
+    {
+      "name": "solve",
+      "spec": "pub open spec fn expected_max_volume(l: int) -> real {\n    (l as real) * (l as real) * (l as real) / 27.0\n}\n\npub open spec fn abs_real(x: real) -> real {\n    if x >= 0.0 { x } else { -x }\n}\n\npub open spec fn valid_box_sides(a: real, b: real, c: real, l: int) -> bool {\n    a > 0.0 && b > 0.0 && c > 0.0 && a + b + c == l as real\n}\n\npub open spec fn box_volume(a: real, b: real, c: real) -> real {\n    a * b * c\n}\n\npub open spec fn maximum_volume_property(v: real, l: int) -> bool {\n    forall|a: real, b: real, c: real|\n        valid_box_sides(a, b, c, l) ==> box_volume(a, b, c) <= v\n}\n\npub open spec fn tolerance() -> real {\n    1.0 / 1000000.0\n}\n\npub open spec fn volume_ok(result: real, l: int) -> bool {\n    abs_real(result - expected_max_volume(l)) <= tolerance()\n    ||\n    (expected_max_volume(l) > 0.0 &&\n     abs_real(result - expected_max_volume(l)) / expected_max_volume(l) <= tolerance())\n}",
+      "contract": "requires 1 <= (l as int) && (l as int) <= 1000,\nensures _carina_spec_solve::volume_ok((result as real), (l as int)),\nensures (result as real) >= 0.0,",
+      "attributes": [],
+      "concept_mapping": [
+        {
+          "concept": "输入整数 L，满足 1 ≤ L ≤ 1000",
+          "spec_symbols": [
+            "l"
+          ]
+        },
+        {
+          "concept": "输出最大体积实数结果",
+          "spec_symbols": [
+            "result"
+          ]
+        },
+        {
+          "concept": "三边之和等于 L 的长方体",
+          "spec_symbols": [
+            "l"
+          ]
+        },
+        {
+          "concept": "最大体积为 (L/3)^3",
+          "spec_symbols": [
+            "result"
+          ]
+        },
+        {
+          "concept": "输出误差不超过 10^{-6}",
+          "spec_symbols": [
+            "result"
+          ]
+        }
+      ],
+      "binding": {
+        "bindings": [
+          {
+            "symbol": "l",
+            "expression": "l as int"
+          },
+          {
+            "symbol": "result",
+            "expression": "result as real"
+          }
+        ],
+        "locations": [],
+        "excluded": []
+      },
+      "annotations": [],
+      "goals": [
+        {
+          "target": "contract.requires.0",
+          "kind": "requires",
+          "template": "1 <= {{l}} && {{l}} <= 1000",
+          "status": "bound"
+        },
+        {
+          "target": "contract.ensures.0",
+          "kind": "ensures",
+          "template": "{{spec}}::volume_ok({{result}}, {{l}})",
+          "status": "bound"
+        },
+        {
+          "target": "contract.ensures.1",
+          "kind": "ensures",
+          "template": "{{result}} >= 0.0",
+          "status": "bound"
+        }
+      ],
+      "excluded": [],
+      "unbound": []
+    }
+  ],
+  "binding_coverage": {
+    "complete": true,
+    "all_goals_covered": true,
+    "scope": "selected_function_goals",
+    "bound": {
+      "contract.requires.0": [
+        "solve"
+      ],
+      "contract.ensures.0": [
+        "solve"
+      ],
+      "contract.ensures.1": [
+        "solve"
+      ]
+    },
+    "unbound": [],
+    "outside_scope": [],
+    "excluded": [],
+    "reason": ""
+  }
+}

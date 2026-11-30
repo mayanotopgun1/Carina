@@ -1,0 +1,68 @@
+{
+  "functions": [
+    {
+      "name": "solve",
+      "spec": "pub open spec fn is_valid_n(n: int) -> bool {\n    1 <= n && n <= 1000000\n}\n\npub open spec fn is_fizzbuzz(i: int) -> bool {\n    i % 3 == 0 && i % 5 == 0\n}\n\npub open spec fn is_fizz(i: int) -> bool {\n    !(i % 3 == 0 && i % 5 == 0) && i % 3 == 0\n}\n\npub open spec fn is_buzz(i: int) -> bool {\n    !(i % 3 == 0 && i % 5 == 0) && !(i % 3 == 0) && i % 5 == 0\n}\n\npub open spec fn is_numeric_term(i: int) -> bool {\n    !(i % 3 == 0) && !(i % 5 == 0)\n}\n\npub open spec fn numeric_contribution(i: int) -> int {\n    if is_numeric_term(i) { i } else { 0 }\n}\n\npub open spec fn fizzbuzz_sum(n: int) -> int\n    decreases n\n{\n    if n <= 0 {\n        0\n    } else {\n        fizzbuzz_sum(n - 1) + numeric_contribution(n)\n    }\n}\n\npub open spec fn decimal_bytes(x: int) -> Seq<u8>\n    decreases x\n{\n    if x < 10 {\n        seq![(48 + x) as u8]\n    } else {\n        decimal_bytes(x / 10) + seq![(48 + x % 10) as u8]\n    }\n}\n\npub open spec fn output_bytes_for_n(n: int) -> Seq<u8> {\n    decimal_bytes(fizzbuzz_sum(n)) + seq![10u8]\n}\n\npub open spec fn output_is_correct(n: int, out: Seq<u8>) -> bool {\n    is_valid_n(n) && out == output_bytes_for_n(n)\n}\n",
+      "concept_mapping": [
+        {
+          "concept": "输入整数 N",
+          "spec_symbols": [
+            "is_valid_n.n",
+            "fizzbuzz_sum.n",
+            "output_bytes_for_n.n",
+            "output_is_correct.n"
+          ]
+        },
+        {
+          "concept": "N 的合法范围 1 ≤ N ≤ 10^6",
+          "spec_symbols": [
+            "is_valid_n.n",
+            "is_valid_n.result"
+          ]
+        },
+        {
+          "concept": "下标 i",
+          "spec_symbols": [
+            "is_fizzbuzz.i",
+            "is_fizz.i",
+            "is_buzz.i",
+            "is_numeric_term.i"
+          ]
+        },
+        {
+          "concept": "FizzBuzz、Fizz、Buzz 非数值项判定",
+          "spec_symbols": [
+            "is_fizzbuzz.i",
+            "is_fizz.i",
+            "is_buzz.i"
+          ]
+        },
+        {
+          "concept": "数值项 a_i = i 的贡献",
+          "spec_symbols": [
+            "is_numeric_term.i",
+            "numeric_contribution.i",
+            "numeric_contribution.result"
+          ]
+        },
+        {
+          "concept": "前 N 项中所有数值项的和",
+          "spec_symbols": [
+            "fizzbuzz_sum.n",
+            "fizzbuzz_sum.result"
+          ]
+        },
+        {
+          "concept": "标准输出整数文本（含换行）",
+          "spec_symbols": [
+            "output_bytes_for_n.n",
+            "output_bytes_for_n.result",
+            "output_is_correct.out"
+          ]
+        }
+      ],
+      "contract": "requires\n    _carina_spec_solve::is_valid_n(n as int),\nensures\n    result as int == _carina_spec_solve::fizzbuzz_sum(n as int),",
+      "attributes": []
+    }
+  ]
+}

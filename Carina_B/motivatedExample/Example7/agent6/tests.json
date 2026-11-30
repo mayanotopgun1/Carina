@@ -1,0 +1,54 @@
+{
+  "sample_id": "s718255614",
+  "mode": "stdin_stdout",
+  "cases": [
+    {
+      "id": "T1",
+      "diff_id": "D1",
+      "purpose": "L=1 时实数除法结果 1/3 与整数除法 0 明显不同，验证是否错误输出 0。",
+      "stdin": "1\n",
+      "oracle": {
+        "kind": "float_tol",
+        "expected": "0.037037037037037",
+        "abs_tol": 1e-06,
+        "rel_tol": 1e-06
+      }
+    },
+    {
+      "id": "T2",
+      "diff_id": "D1",
+      "purpose": "L=4 时正确体积为 (4/3)^3≈2.37037，整数除法会错误得到 1。",
+      "stdin": "4\n",
+      "oracle": {
+        "kind": "float_tol",
+        "expected": "2.37037037037037",
+        "abs_tol": 1e-06,
+        "rel_tol": 1e-06
+      }
+    },
+    {
+      "id": "T3",
+      "diff_id": "D1",
+      "purpose": "L=5 时正确体积为 (5/3)^3≈4.62963，整数除法会错误得到 1。",
+      "stdin": "5\n",
+      "oracle": {
+        "kind": "float_tol",
+        "expected": "4.62962962962963",
+        "abs_tol": 1e-06,
+        "rel_tol": 1e-06
+      }
+    },
+    {
+      "id": "T4",
+      "diff_id": "D1",
+      "purpose": "L=1000 时正确体积为 (1000/3)^3≈37037037.037，整数除法会错误得到 333^3=36926037。",
+      "stdin": "1000\n",
+      "oracle": {
+        "kind": "float_tol",
+        "expected": "37037037.037037037",
+        "abs_tol": 1e-06,
+        "rel_tol": 1e-06
+      }
+    }
+  ]
+}

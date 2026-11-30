@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from Carina_B.carina_b.config import RunConfig, config_scope
 from Carina_B.carina_b.dataset import load_sample
 from Carina_B.carina_b.llm import LLMError
 from Carina_B.carina_b.pipeline import run_stage
@@ -14,6 +15,11 @@ from Carina_B.tests.test_pipeline import RecordedClient
 
 
 class CheatRepairPipelineTests(unittest.TestCase):
+    def setUp(self):
+        configuration = config_scope(RunConfig(repair_iterations=3, cheat=False))
+        configuration.__enter__()
+        self.addCleanup(configuration.__exit__, None, None, None)
+
     def prepare(self, root):
         path = root / 'fixture.json'
         path.write_text(json.dumps({
@@ -27,6 +33,12 @@ class CheatRepairPipelineTests(unittest.TestCase):
         out = root / 'run1'
         client = RecordedClient()
         client.requirement = '1. The input is an integer in [0, 10].\n2. Return its successor.'
+        # This fixture tests repair routing rather than removal of unused math.
+        client.specs['solve'] = {
+            'contract': ('requires 0 <= x < 10, '
+                         'ensures result as int == _carina_spec_solve::successor(x as int),'),
+            'attributes': [],
+        }
         run_stage('agent1', sample, out, client)
         run_stage('agent2', sample, out, client)
         client.calls.clear()
@@ -102,7 +114,7 @@ class CheatRepairPipelineTests(unittest.TestCase):
             return result
         return repair
 
-    def test_default_is_disabled_and_only_normal_result_is_present(self):
+    def test_normal_only_configuration_keeps_cheat_disabled(self):
         with tempfile.TemporaryDirectory() as tmp:
             sample, out, client = self.prepare(Path(tmp))
             with patch('Carina_B.carina_b.verifier.RustVerifier.verify',
@@ -120,6 +132,29 @@ class CheatRepairPipelineTests(unittest.TestCase):
             self.assertEqual(summary['verification']['status'], 'unproved')
             self.assertNotIn('cheat_verification', summary)
             self.assertFalse((out / 'agent3/EX1').exists())
+
+    def test_cheat_only_configuration_routes_initial_failure_directly_to_ex1(self):
+        for status in ('unproved', 'spec_error'):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as tmp, \
+                    config_scope(RunConfig(repair_iterations=0, cheat=True, cheat_iterations=2)):
+                sample, out, client = self.prepare(Path(tmp))
+                original = (out / 'agent2/verification.rs').read_bytes()
+                events = []
+                with patch('Carina_B.carina_b.verifier.RustVerifier.verify',
+                           side_effect=self.initial_verification(status, events=events)), \
+                        patch('Carina_B.carina_b.repair.run_repairs') as normal, \
+                        patch('Carina_B.carina_b.cheat_repair.run_cheat_repairs',
+                              side_effect=self.cheat_repair(events=events)) as cheat:
+                    result = run_stage('verify', sample, out, client)
+                normal.assert_not_called()
+                cheat.assert_called_once()
+                self.assertEqual(events, ['initial', 'cheat'])
+                self.assertEqual(cheat.call_args.kwargs['max_iterations'], 2)
+                self.assertEqual(result['repair']['max_iterations'], 0)
+                self.assertEqual(result['repair']['stop_reason'], 'disabled')
+                self.assertTrue(result['cheat']['entered'])
+                self.assertEqual(result['cheat_verification']['status'], 'proved')
+                self.assertEqual((out / 'agent2/verification.rs').read_bytes(), original)
 
     def test_opt_in_runs_after_normal_repairs_and_keeps_normal_verdict_primary(self):
         with tempfile.TemporaryDirectory() as tmp:

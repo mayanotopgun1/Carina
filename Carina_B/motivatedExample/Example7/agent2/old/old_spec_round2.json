@@ -1,0 +1,85 @@
+{
+  "functions": [
+    {
+      "name": "solve",
+      "spec": "pub open spec fn abs_real(x: real) -> real {\n    if x >= 0.0 { x } else { -x }\n}\n\npub open spec fn max_volume(l: int) -> real {\n    let x = (l as real) / 3.0;\n    x * x * x\n}\n\npub open spec fn error_ok(actual: real, expected: real) -> bool {\n    abs_real(actual - expected) <= 1.0 / 1000000.0\n    || abs_real(actual - expected) <= (1.0 / 1000000.0) * abs_real(expected)\n}",
+      "contract": "requires 1 <= (l as int) && (l as int) <= 1000,\nensures _carina_spec_solve::error_ok((result as real), _carina_spec_solve::max_volume((l as int))),",
+      "attributes": [],
+      "concept_mapping": [
+        {
+          "concept": "输入整数 L，满足 1 ≤ L ≤ 1000",
+          "spec_symbols": [
+            "L"
+          ]
+        },
+        {
+          "concept": "输出的最大体积实数结果",
+          "spec_symbols": [
+            "result"
+          ]
+        },
+        {
+          "concept": "三边之和为 L 时的最大体积 (L/3)^3",
+          "spec_symbols": [
+            "max_volume"
+          ]
+        },
+        {
+          "concept": "输出与期望最大体积的绝对误差或相对误差不超过 10^{-6}",
+          "spec_symbols": [
+            "error_ok",
+            "abs_real"
+          ]
+        }
+      ],
+      "binding": {
+        "bindings": [
+          {
+            "symbol": "L",
+            "expression": "l as int"
+          },
+          {
+            "symbol": "result",
+            "expression": "result as real"
+          }
+        ],
+        "locations": [],
+        "excluded": []
+      },
+      "annotations": [],
+      "goals": [
+        {
+          "target": "contract.requires.0",
+          "kind": "requires",
+          "template": "1 <= {{L}} && {{L}} <= 1000",
+          "status": "bound"
+        },
+        {
+          "target": "contract.ensures.0",
+          "kind": "ensures",
+          "template": "{{spec}}::error_ok({{result}}, {{spec}}::max_volume({{L}}))",
+          "status": "bound"
+        }
+      ],
+      "excluded": [],
+      "unbound": []
+    }
+  ],
+  "binding_coverage": {
+    "complete": true,
+    "all_goals_covered": true,
+    "scope": "selected_function_goals",
+    "bound": {
+      "contract.requires.0": [
+        "solve"
+      ],
+      "contract.ensures.0": [
+        "solve"
+      ]
+    },
+    "unbound": [],
+    "outside_scope": [],
+    "excluded": [],
+    "reason": ""
+  }
+}

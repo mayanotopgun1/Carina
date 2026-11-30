@@ -75,6 +75,9 @@ class SaveExampleCLITests(unittest.TestCase):
         other_scope = self.fixture_run(row=0, function=None)
         selected = self.fixture_run(row=0)
         select_sample(self.input, row=0, function='solve')
+        current = self.runs / '.current_case.json'
+        current.write_text(json.dumps(read_json(current), separators=(',', ':')), encoding='utf-8')
+        before = current.read_bytes()
         source = (selected / 'agent2/verification.rs').read_bytes()
         stdout, _ = self.save_without_analysis()
         archived = self.examples / 'Example1'
@@ -88,6 +91,7 @@ class SaveExampleCLITests(unittest.TestCase):
         self.assertIn(selected.name, info)
         self.assertIn(str(archived), stdout)
         self.assertFalse((archived / selected.name).exists())
+        self.assertEqual(current.read_bytes(), before)
         remembered = select_sample(self.input)
         self.assertEqual((remembered.row, remembered.function), (0, 'solve'))
 
@@ -96,6 +100,12 @@ class SaveExampleCLITests(unittest.TestCase):
         newer = self.fixture_run(row=0)
         other = self.fixture_run(row=1)
         select_sample(self.input, row=1, function='solve')
+        current = self.runs / '.current_case.json'
+        saved = read_json(current)
+        saved[str(self.input.resolve())]['case_lists'] = {
+            'list2': {'next_index': 2, 'fingerprint': 'fixture-list-progress'}}
+        current.write_text(json.dumps(saved, separators=(',', ':')), encoding='utf-8')
+        before = current.read_bytes()
         self.save_without_analysis('--run', str(older))
         self.assertFalse(older.exists())
         self.assertTrue(newer.is_dir())
@@ -103,6 +113,34 @@ class SaveExampleCLITests(unittest.TestCase):
         state = read_json(self.examples / 'Example1/.debug/state.json')
         self.assertEqual(state['sample_id'], 'case-0')
         self.assertEqual(state['identity']['row'], 0)
+        self.assertEqual(current.read_bytes(), before)
+
+    def test_explicit_save_without_a_selection_does_not_create_current_case(self):
+        run = self.fixture_run(row=2)
+        self.assertFalse((self.runs / '.current_case.json').exists())
+        self.save_without_analysis('--run', str(run))
+        self.assertTrue((self.examples / 'Example1/.debug/state.json').is_file())
+        self.assertFalse((self.runs / '.current_case.json').exists())
+
+    def test_saving_an_older_case_keeps_agent4_on_the_current_run(self):
+        older = self.fixture_run(row=0)
+        current_run = self.fixture_run(row=1)
+        select_sample(self.input, row=1, function='solve')
+        before = (self.runs / '.current_case.json').read_bytes()
+        self.save_without_analysis('--run', str(older))
+        self.assertEqual((self.runs / '.current_case.json').read_bytes(), before)
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with patch('Carina_B.carina_b.cli.run_stage', return_value={
+                'sample_id': 'case-1', 'requirement': '1. Return the successor.',
+                'source_spec': 'agent2/spec_round2.json'}) as stage, \
+                patch('Carina_B.carina_b.pipeline.create_client') as client, \
+                contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            status = main(['agent4'])
+        self.assertEqual((status, stderr.getvalue()), (0, ''))
+        self.assertEqual(stage.call_args.args[0], 'agent4')
+        self.assertEqual(stage.call_args.args[1].sample_id, 'case-1')
+        self.assertEqual(stage.call_args.args[2], current_run)
+        client.assert_not_called()
 
     def test_repeated_saves_use_the_next_example_number(self):
         older = self.fixture_run(row=0)
@@ -136,7 +174,7 @@ class SaveExampleCLITests(unittest.TestCase):
         state = read_json(current / '.debug/state.json')
         self.assertEqual(state['sample_id'], 'case-2')
         self.assertEqual(state['identity']['function'], 'solve')
-        self.assertEqual([stage for stage, _ in client.calls], ['agent1-req-round1', 'agent1-req-round2'])
+        self.assertEqual([stage for stage, _ in client.calls], ['agent1-req-round1'])
         self.assertTrue((self.examples / 'Example1/agent2/verification.rs').is_file())
 
     def test_cleanup_removes_runs_but_keeps_saved_examples(self):

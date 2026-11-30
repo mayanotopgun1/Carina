@@ -1,8 +1,8 @@
 """Compose generated Verus annotations and record conservative proof results.
 
-The original Rust function bodies are never rewritten. Unsupported Rust/IO is
-reported from the actual tool output; no function is silently trusted or
-excluded to make verification succeed.
+Ordinary Rust bodies are copied; supported stdout operations are translated
+deterministically into a Ghost byte trace in the verification copy. No function
+is silently trusted or excluded to make verification succeed.
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import string
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional, Sequence, Union
 
+from .config import get_config
 from .process import run_process
 from .inventory import (SourceError, function_declaration_start, inspect_source,
                         mask_source, spec_namespace)
@@ -57,10 +58,31 @@ def classify_verification(result: Mapping[str, Any]) -> Dict[str, Any]:
     classified['verification_outcome'] = outcome
     classified['proven'] = True if outcome == 'proved' else False if outcome == 'unproved' else None
     explanation = _REASONS.get(status, _REASONS['tool_error'])
+    if status == 'unsupported' and classified.get('proof_scope') == 'core_selection':
+        explanation = '本地预筛选跳过，未进入验证'
     detail = classified.get('reason')
     classified['reason'] = (detail if isinstance(detail, str) and detail.startswith(explanation)
                             else explanation + ('：' + str(detail) if detail else ''))
     return classified
+
+
+def _fixed_output_diagnostic(output: str, support: Mapping[str, Any]) -> bool:
+    """Attribute primary errors in the fixed library to the tool, not a spec.
+
+    Notes may mention a trait declaration in the library when a user expression
+    has the wrong type; only an error's primary source location counts here.
+    """
+    expected = str(support['path'])
+    headers = list(_ERROR_HEADER.finditer(output))
+    for index, header in enumerate(headers):
+        end = headers[index + 1].start() if index + 1 < len(headers) else len(output)
+        block = output[header.end():end]
+        primary = re.search(r'^\s*-->\s+(.+?):\d+:\d+\s*$', block, re.M)
+        if primary is not None and primary.group(1) in {expected, Path(expected).name}:
+            return True
+        if re.search(r"could(?:n't| not) read.*" + re.escape(expected), header.group(1)):
+            return True
+    return False
 
 
 class UnsupportedSource(SourceError):
@@ -111,14 +133,31 @@ def validate_function_attributes(value: Any) -> list:
     return checked
 
 
-def compose_verus(code: str, contract: Mapping[str, Any]) -> str:
+def compose_verus(code: str, contract: Mapping[str, Any], *, exclude_main: bool = False) -> str:
     """Insert each function's contract and module-scoped mathematical definitions.
 
     ``functions`` groups ``name``, ``spec``, ``contract`` and optional proof
     ``attributes`` for each target.
-    The output's execution bodies are byte-for-byte copied from ``code``.
+    Non-output bodies are copied verbatim. Output lifting has a separate AST
+    audit and preserves the original source snapshot.
+    With exclude_main, the original main item is retained outside verus! and
+    is explicitly outside this function-level proof.
     """
     _reject_conditional_compilation(code)
+    main_source = ''
+    crate_attributes = ''
+    if exclude_main:
+        from .function_scope import separate_main
+        scope = separate_main(code)
+        code, main_source = scope.proof_source, scope.main_source
+        crate_attributes = scope.crate_attributes
+    from .output_lifting import prepare_output_trace, OutputTraceUnsupported
+    from .output_support import OUTPUT_MODULE_DECLARATION, split_output_support_reference
+    try:
+        code = prepare_output_trace(code).verification_source
+    except OutputTraceUnsupported as exc:
+        raise UnsupportedSource(str(exc)) from exc
+    code, output_support = split_output_support_reference(code)
     inventory = inspect_source(code)
     if not inventory['functions']:
         raise SourceError('source has no explicit function definitions')
@@ -136,6 +175,8 @@ def compose_verus(code: str, contract: Mapping[str, Any]) -> str:
         if not isinstance(group, Mapping):
             raise SourceError('function specification entries must be objects')
         name, spec, text = group.get('name'), group.get('spec'), group.get('contract')
+        if exclude_main and name in {'main', 'r#main'}:
+            raise SourceError('main is outside the selected proof scope and cannot receive a contract')
         if not isinstance(name, str) or not isinstance(spec, str) or not isinstance(text, str):
             raise SourceError('function specification requires name, spec and contract text')
         matches = [fn for fn in functions if fn['name'] == name]
@@ -173,7 +214,47 @@ def compose_verus(code: str, contract: Mapping[str, Any]) -> str:
         if original_body not in composed:
             raise SourceError('annotation composition changed an implementation body: ' + fn['name'])
     spec_text = '\n\n'.join(specs)
-    return 'use vstd::prelude::*;\n\nverus! {\n' + composed + '\n\n' + spec_text + '\n}\n'
+    header = OUTPUT_MODULE_DECLARATION if output_support else ''
+    loop_attr = '#![verifier::loop_isolation(false)]\n'
+    unit = crate_attributes + loop_attr + header + 'use vstd::prelude::*;\n\nverus! {\n' + composed + '\n\n' + spec_text + '\n}\n'
+    return unit + ('\n' + main_source + '\n' if main_source else '')
+
+
+def preflight_verus_support(code: str, *, exclude_main: bool = False,
+                            crate_type: Optional[str] = None) -> None:
+    """Fast, zero-LLM Verus `--no-verify` check to catch unsupported Rust stdlib/syntax early.
+
+    Raises UnsupportedSource only when Verus explicitly reports an unsupported
+    language or library feature (e.g. `[T]::sort`), saving all downstream LLM tokens.
+    """
+    verus_cmd = discover_verus()
+    if verus_cmd is None:
+        return
+    unit = compose_verus(code, {'functions': []}, exclude_main=exclude_main)
+    import tempfile
+    from .output_support import materialize_output_support
+    with tempfile.TemporaryDirectory(prefix='carina_verus_preflight_') as tmp:
+        unit_path = Path(tmp) / 'preflight.rs'
+        materialize_output_support(unit_path, unit)
+        unit_path.write_text(unit, encoding='utf-8')
+        command = list(verus_cmd)
+        if any('{file}' in token for token in command):
+            command = [token.format(file=str(unit_path)) for token in command]
+        else:
+            command.append(str(unit_path))
+        command.append('--no-verify')
+        if crate_type:
+            command.extend(['--crate-type', crate_type])
+        proc = run_process(command, cwd=Path(tmp), timeout=20.0, memory_mb=4096, output_limit=65536)
+        if proc.get('status') != 'ok' or proc.get('returncode', 0) == 0:
+            return
+        output = (proc.get('stderr', '') + '\n' + proc.get('stdout', '')).strip()
+        if not _UNSUPPORTED.search(output):
+            return
+        headers = [m.group(0).strip() for m in _ERROR_HEADER.finditer(output)
+                   if _UNSUPPORTED.search(m.group(0))]
+        detail = headers[0] if headers else 'Verus 不支持该源码中的 Rust 特性或标准库调用'
+        raise UnsupportedSource(detail)
 
 
 def _command_tokens(command: Union[str, Sequence[str]]) -> Sequence[str]:
@@ -192,7 +273,7 @@ def _command_tokens(command: Union[str, Sequence[str]]) -> Sequence[str]:
 def discover_verus(command: Optional[Union[str, Sequence[str]]] = None) -> Optional[Sequence[str]]:
     if command:
         return _command_tokens(command)
-    configured = os.environ.get('CARINA_VERUS_CMD')
+    configured = os.environ.get('CARINA_VERUS_CMD') or get_config().verus_command
     if configured:
         return _command_tokens(configured)
     executable = shutil.which('verus')
@@ -206,6 +287,19 @@ def discover_verus(command: Optional[Union[str, Sequence[str]]] = None) -> Optio
         if path.is_file() and os.access(path, os.X_OK):
             return [str(path.resolve())]
     return None
+
+
+def configured_verus_timeout(default: Optional[float] = None) -> float:
+    """Resolve seconds from environment, then run.config, without executing."""
+    if default is None:
+        default = get_config().verus_timeout
+    try:
+        timeout = float(os.environ.get('CARINA_VERUS_TIMEOUT', default))
+    except (TypeError, ValueError):
+        raise ValueError('CARINA_VERUS_TIMEOUT 必须是大于 0 的有限秒数') from None
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError('CARINA_VERUS_TIMEOUT 必须是大于 0 的有限秒数')
+    return timeout
 
 
 def parse_verus_output(output: str, returncode: Optional[int]) -> Dict[str, Any]:
@@ -259,9 +353,9 @@ def parse_verus_output(output: str, returncode: Optional[int]) -> Dict[str, Any]
 
 
 class RustVerifier:
-    def __init__(self, command: Optional[Union[str, Sequence[str]]] = None, timeout: float = 120,
+    def __init__(self, command: Optional[Union[str, Sequence[str]]] = None, timeout: Optional[float] = None,
                  crate_type: Optional[str] = None):
-        self.timeout = float(timeout)
+        self.timeout = configured_verus_timeout() if timeout is None else float(timeout)
         self.crate_type = crate_type
         self.command_error = None
         try:
@@ -293,6 +387,16 @@ class RustVerifier:
                 source = path.read_text(encoding='utf-8')
                 _reject_conditional_compilation(source)
                 _reject_trusted(source)
+                from .output_support import OutputSupportError, materialize_output_support
+                support = materialize_output_support(path, source)
+                if support is not None:
+                    base['output_support'] = support
+                    try:
+                        library = Path(support['path']).read_text(encoding='utf-8')
+                        _reject_conditional_compilation(library)
+                        _reject_trusted(library)
+                    except SourceError as exc:
+                        raise OutputSupportError('fixed stdout support is invalid: ' + str(exc)) from exc
                 command = [token.replace('{file}', str(path)) for token in self.command]
                 if not any('{file}' in token for token in self.command):
                     command.append(str(path))
@@ -304,6 +408,8 @@ class RustVerifier:
                 result = {**base, **parse_verus_output(output, run['returncode']),
                           'command': command, 'returncode': run['returncode'],
                           'duration_seconds': run.get('duration_seconds', 0)}
+                if support is not None and _fixed_output_diagnostic(output, support):
+                    result.update(status='tool_error', reason='固定输出支持库发生错误；完整诊断保留在验证日志中')
                 if run['status'] in {'timeout', 'output_limit', 'unavailable'}:
                     result.update(status=run['status'])
                     result.pop('reason', None)

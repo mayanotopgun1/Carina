@@ -1,0 +1,22 @@
+case_id: s044052614
+problem_id: p02818
+row: 45839
+function: solve
+original_run: run4
+
+[原始整份提交的数据集标签]
+dataset_correctness: false（原始整份提交评测未通过）
+dataset_status: Wrong Answer
+
+[本次验证记录]
+verification_outcome: proved（已证明本次提交的验证目标）
+proof_scope: edited_verification_unit（手改后的验证文件）
+input_modified: true（验证文件与生成版本不同）
+
+[EX1 作弊修复记录：实现保持原样，规约可能偏离需求]
+cheat_enabled: true
+cheat_entered: false
+cheat_iterations: 0
+cheat_max_iterations: 2
+cheat_verification_outcome: not-run
+requirements_fidelity: false

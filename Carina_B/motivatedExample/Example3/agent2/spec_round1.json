@@ -1,0 +1,31 @@
+{
+  "spec": "pub open spec fn valid_input(n: int, k: int) -> bool {\n    1 <= n && n <= 100 && 1 <= k && k <= 100\n}\n\npub open spec fn min_difference(n: int, k: int) -> int {\n    if k <= 0 {\n        0\n    } else {\n        n % k\n    }\n}",
+  "concept_mapping": [
+    {
+      "concept": "输入 N（饼干总数）",
+      "spec_symbols": [
+        "valid_input.n",
+        "min_difference.n"
+      ]
+    },
+    {
+      "concept": "输入 K（用户数）",
+      "spec_symbols": [
+        "valid_input.k",
+        "min_difference.k"
+      ]
+    },
+    {
+      "concept": "合法输入范围：1 ≤ N ≤ 100 且 1 ≤ K ≤ 100",
+      "spec_symbols": [
+        "valid_input.result"
+      ]
+    },
+    {
+      "concept": "输出",
+      "spec_symbols": [
+        "min_difference.result"
+      ]
+    }
+  ]
+}

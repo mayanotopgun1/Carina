@@ -1,0 +1,8 @@
+error: expected `!`
+  --> /home/laix/allStudy/Study0907/Carina_B/runs/run16/agent2/verification.rs:13:5
+   |
+13 |     (result as int) == _carina_spec_solve::max_scc_groups((s as int), (c as int)),
+   |     ^^^^^^^^^^^^^^^
+
+error: aborting due to 1 previous error
+

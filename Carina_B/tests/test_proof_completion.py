@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from Carina_B.carina_b.repair import repair_situation, run_repairs
+from Carina_B.carina_b.repair import run_repairs
 from Carina_B.carina_b.storage import read_json, write_json
 from Carina_B.carina_b.verifier import (RustVerifier, classify_verification,
                                        compose_verus, discover_verus)
@@ -16,13 +16,23 @@ class CompletionClient:
     def __init__(self, texts):
         self.texts = iter(texts)
         self.calls = []
+        self.diagnosis_calls = []
 
     def complete_json(self, stage, function_id, system, payload, validator, schema):
+        if stage == 'agent3-diagnose':
+            self.diagnosis_calls.append(copy.deepcopy(payload))
+            result = {'kind': 'proof_completion'}
+            validator(result)
+            return result
         self.calls.append((stage, copy.deepcopy(payload)))
         text = next(self.texts)
         if stage == 'agent3-repair-PS1':
             result = {'reason': 'Recorded empty proof setting suggestion.', 'functions': []}
         else:
+            if not text:
+                result = {'reason': 'No local proof change selected.', 'annotations': []}
+                validator(result)
+                return result
             site = next(site for site in payload['sites']
                         if site['kind'] == ('invariant' if 'invariant' in text else 'proof'))
             result = {'reason': 'Recorded local proof annotation.', 'annotations': [
@@ -40,7 +50,14 @@ class CompletionVerifier:
         self.sources.append(path.read_text())
         status = next(self.statuses)
         log = directory / 'verification.log'
-        log.write_text('Recorded ' + status + '\n')
+        if status == 'spec_error' and 'unknown_local' in path.read_text():
+            line = next(number for number, text in enumerate(path.read_text().splitlines(), 1)
+                        if 'unknown_local' in text)
+            diagnostic = ('error[E0425]: cannot find value `unknown_local` in this scope\n'
+                          ' --> ' + str(path) + ':' + str(line) + ':1\n')
+        else:
+            diagnostic = 'Recorded ' + status + '\n'
+        log.write_text(diagnostic)
         result = classify_verification({'status': status, 'unit': str(path), 'log': str(log)})
         write_json(directory / 'verification.json', result)
         return result
@@ -69,25 +86,19 @@ class ProofCompletionTests(unittest.TestCase):
         path.write_bytes(source.encode())
         (out / '.debug/verification_input.rs').write_bytes(source.encode())
         (out / 'agent2/verification.log').write_text('Recorded initial unproved\n')
-        write_json(out / 'agent2/spec.json', spec)
+        write_json(out / 'agent2/spec_round2.json', spec)
         initial = classify_verification({'status': 'unproved', 'unit': str(path),
                                          'log': str(out / 'agent2/verification.log'),
                                          'input_modified': manual})
         write_json(out / 'agent2/verification.json', initial)
         return out, code, spec, initial, source
 
-    def test_strategy_names_and_contextual_selection(self):
+    def test_strategy_names_include_other_and_keep_legacy_alias(self):
         from Carina_B.carina_b.strategies import STRATEGIES, strategy_code
-        self.assertEqual({len(name) for name in STRATEGIES.values()}, {4})
+        self.assertEqual({len(name) for code, name in STRATEGIES.items() if code != 'PS4'}, {4})
+        self.assertEqual(STRATEGIES['PS4'], '其他')
+        self.assertEqual(strategy_code('PS4'), 'PS4')
         self.assertEqual(strategy_code('S4'), 'PS3')
-        self.assertEqual(repair_situation({'status': 'unproved'}, self.code), 'PS3')
-        self.assertEqual(repair_situation({'status': 'unproved'}, 'fn solve() {}'), 'PS1')
-        self.assertEqual(repair_situation({'status': 'spec_error'}, self.code), 'PS2')
-        self.assertEqual(repair_situation({'status': 'spec_error'}, self.code, 'PS3'), 'PS3')
-        self.assertEqual(repair_situation({'status': 'spec_error', 'reason':
-                                         'error: loop must have a `decreases` clause'}, self.code), 'PS3')
-        self.assertEqual(repair_situation({'status': 'unproved'}, self.code,
-                                         diagnostic='resource limit exceeded'), 'PS1')
 
     def test_next_round_receives_latest_annotations_source_and_diagnostics(self):
         from Carina_B.carina_b.proof_annotations import strip_annotations
@@ -98,8 +109,10 @@ class ProofCompletionTests(unittest.TestCase):
             result = run_repairs(out, code, spec, initial, verifier, client, 'fixture', 3)
             self.assertEqual([item[0] for item in client.calls],
                              ['agent3-repair-PS3', 'agent3-repair-PS3'])
+            self.assertEqual(len(client.diagnosis_calls), 2)
             self.assertEqual(client.calls[1][1]['source'], verifier.sources[0])
-            self.assertEqual(client.calls[1][1]['verification_log'], 'Recorded spec_error\n')
+            self.assertEqual(client.calls[1][1]['verification_log'],
+                             (out / 'agent3/round1/verification.log').read_text())
             self.assertIn('unknown_local', client.calls[1][1]['annotations'][0]['text'])
             self.assertNotIn('unknown_local', verifier.sources[1])
             self.assertEqual(strip_annotations(verifier.sources[1]), original)
@@ -111,14 +124,20 @@ class ProofCompletionTests(unittest.TestCase):
             self.assertTrue((out / 'agent3/round2/annotations.json').is_file())
             self.assertEqual((out / 'agent2/verification.rs').read_bytes(), original.encode())
 
-    def test_empty_configuration_can_fall_back_to_local_proof(self):
+    def test_empty_local_proof_retries_with_the_same_diagnostic_and_last_attempt(self):
         with tempfile.TemporaryDirectory() as tmp:
             out, code, spec, initial, _ = self.prepare(tmp, 'fn solve(n: u32) -> u32 { n }')
             client = CompletionClient(['', 'assert(true);'])
             verifier = CompletionVerifier(['proved'])
             result = run_repairs(out, code, spec, initial, verifier, client, 'fixture', 3)
             self.assertEqual([item[0] for item in client.calls],
-                             ['agent3-repair-PS1', 'agent3-repair-PS3'])
+                             ['agent3-repair-PS3', 'agent3-repair-PS3'])
+            self.assertEqual(len(client.diagnosis_calls), 2)
+            self.assertEqual(client.calls[1][1]['source'], client.calls[0][1]['source'])
+            self.assertEqual(client.calls[1][1]['verification_log'], client.calls[0][1]['verification_log'])
+            self.assertNotIn('strategy', client.calls[1][1]['previous_attempt'])
+            self.assertEqual(client.calls[1][1]['previous_attempt']['outcome'], 'no_change')
+            self.assertEqual(client.diagnosis_calls[1]['history'][0]['outcome']['status'], 'no_change')
             self.assertFalse((out / 'agent3/round1/verification.json').exists())
             self.assertEqual(len(verifier.sources), 1)
             self.assertEqual(result['repair']['iterations'], 2)

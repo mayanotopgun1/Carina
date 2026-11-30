@@ -1,10 +1,70 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["spec", "contract", "attributes"],
+  "required": [
+    "bindings",
+    "locations"
+  ],
   "properties": {
-    "spec": {"type": "string", "description": "放入 task.spec_namespace 模块的 pub open spec fn 数学定义，表达需求关系，供当前函数合约通过模块路径引用。"},
-    "contract": {"type": "string", "description": "直接插入当前函数签名和函数体之间、参与 Verus 验证的 requires、ensures 等合约条款源码。"},
-    "attributes": {"type": "array", "items": {"type": "string", "minLength": 1}, "description": "放在当前函数声明前的 Verus 证明注解；无需额外注解时为空数组。"}
+    "excluded": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["target", "reason"],
+        "properties": {
+          "target": {"type": "string", "minLength": 1},
+          "reason": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "bindings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "symbol",
+          "expression"
+        ],
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expression": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "locations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "annotation",
+          "site"
+        ],
+        "properties": {
+          "annotation": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "site": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          }
+        }
+      }
+    }
   }
 }

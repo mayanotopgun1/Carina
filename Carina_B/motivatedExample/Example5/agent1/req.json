@@ -1,0 +1,6 @@
+{
+  "sample_id": "s620576688",
+  "requirement": "1. 有 A 张写有整数 1 的卡片、B 张写有 0 的卡片和 C 张写有 -1 的卡片。\n2. 从这些卡片中选取恰好 K 张。\n3. 求所选 K 张卡片上数字之和的最大可能值。\n4. 从标准输入读取一行四个整数 A、B、C、K。\n5. 向标准输出打印最大可能和。\n6. 满足 0 ≤ A、B、C。\n7. 满足 1 ≤ K ≤ A + B + C。\n8. 满足 A + B + C ≤ 2 × 10^9。",
+  "original_requirement": "Score : 200 points\n\nProblem Statement\n\nWe have A cards, each of which has an integer 1 written on it. Similarly, we also have B cards with 0s and C cards with -1s.\n\nWe will pick up K among these cards. What is the maximum possible sum of the numbers written on the cards chosen?\n\nConstraints\n\n- All values in input are integers.\n\n- 0 \\leq A, B, C\n\n- 1 \\leq K \\leq A + B + C \\leq 2 \\times 10^9\n\nInput\n\nInput is given from Standard Input in the following format:\n\nA B C K\n\nOutput\n\nPrint the maximum possible sum of the numbers written on the cards chosen.\n\nSample Input 1\n\n2 1 1 3\n\nSample Output 1\n\n2\n\nConsider picking up two cards with 1s and one card with a 0. In this case, the sum of the numbers written on the cards is 2, which is the maximum possible value.\n\nSample Input 2\n\n1 2 3 4\n\nSample Output 2\n\n0\n\nSample Input 3\n\n2000000000 0 0 2000000000\n\nSample Output 3\n\n2000000000",
+  "correctness": false
+}

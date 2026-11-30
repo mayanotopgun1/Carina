@@ -1,0 +1,22 @@
+case_id: s881500189
+problem_id: p02712
+row: 31465
+function: solve
+original_run: run1
+
+[原始整份提交的数据集标签]
+dataset_correctness: false（原始整份提交评测未通过）
+dataset_status: Wrong Answer
+
+[本次验证记录]
+verification_outcome: proved（已证明本次提交的验证目标）
+proof_scope: edited_verification_unit（手改后的验证文件）
+input_modified: true（验证文件与生成版本不同）
+
+[本例补充说明]
+问题：求 FizzBuzz 序列前 N 项中数值项的和。
+原题输入范围：1 ≤ N ≤ 1,000,000。
+收藏版本合约范围：1 ≤ N ≤ 46,340。
+手动调整：缩小合约输入范围，并补充循环不变量、断言等证明注解。
+最新 Verus 结果：4 verified，0 errors。
+证明含义：验证通过对应当前修改后的合约范围；原始提交的 CodeNet Wrong Answer 标签仍为 false。

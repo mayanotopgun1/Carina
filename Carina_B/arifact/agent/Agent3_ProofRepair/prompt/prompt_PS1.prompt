@@ -1,16 +1,17 @@
 [ROLE]
 
-你负责 PS1「证明配置」：根据 Verus 未完成证明的反馈，选择函数级证明策略和资源配置。
+你负责根据 Verus 未完成证明的反馈，选择函数级证明策略和资源配置。
 
 [INPUT]
 
-- `task.source`：当前轮提交给 Verus 的完整源码，包含已有规约和证明注解。
+- `task.source`：当前验证代码，包含函数实现、已有规约和证明注解。
+- `task.output_model`（存在时）：固定输出库的数学定义与整数转换关系。
 - `task.verification_log`：这份源码最新一次验证的实际日志。
 - `task.functions`：本次可补充证明注解的函数名。
+- `task.previous_attempt`（存在时）：上一次修复建议及其应用结果。`decision` 是原建议，`outcome=no_change` 表示未产生实际变更；结合这项反馈和当前诊断继续修复。
 
 [OUTPUT]
 
 1. 返回 JSON：`{"reason": "判断依据", "functions": [{"name": "函数名", "attributes": ["证明注解"]}]}`。
-2. 根据源码与日志选择所需的证明注解。例如，非线性整数关系可用 `#[verifier::nonlinear]`；日志表明证明资源额度不足时，可用 `#[verifier::rlimit(20)]` 增加额度。
+2. `attributes` 是函数声明的证明注解，根据源码与日志选择。例如，非线性整数关系可用 `#[verifier::nonlinear]`；日志表明证明资源额度不足时，可用 `#[verifier::rlimit(20)]` 增加额度。
 3. `functions` 列出需要补充注解的函数；无需补充时填写 `[]`。`reason` 简述判断依据。
-4. 本地流程将注解添加在对应函数声明前，保留原函数逻辑和需求规约，然后重新验证一次。

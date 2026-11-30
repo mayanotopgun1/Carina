@@ -1,0 +1,106 @@
+{
+  "name": "list2",
+  "dataset": "dataset/CodeNet_Rust/records.jsonl",
+  "cases": [
+    {
+      "row": 89873,
+      "sample_id": "s490361277",
+      "problem_id": "p03284",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "均分饼干的最小数量差",
+      "features": "双参数、取余、整数返回值"
+    },
+    {
+      "row": 90025,
+      "sample_id": "s869747230",
+      "problem_id": "p03285",
+      "function": "q2",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "蛋糕与甜甜圈的凑价判定",
+      "features": "取余组合、布尔表达式"
+    },
+    {
+      "row": 33193,
+      "sample_id": "s408361855",
+      "problem_id": "p02719",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "反复绝对差的最小值",
+      "features": "提前返回、取余、最小值"
+    },
+    {
+      "row": 45839,
+      "sample_id": "s044052614",
+      "problem_id": "p02818",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "吃饼干后的剩余数量",
+      "features": "条件分支、可变状态、整数二元组返回值"
+    },
+    {
+      "row": 118896,
+      "sample_id": "s018499295",
+      "problem_id": "p03797",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "Scc 拼件最大组数",
+      "features": "多分支、资源约束、整数除法"
+    },
+    {
+      "row": 25054,
+      "sample_id": "s620576688",
+      "problem_id": "p02682",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "三类卡片最大取值和",
+      "features": "多分支、剩余数量更新、加减运算"
+    },
+    {
+      "row": 31521,
+      "sample_id": "s349071908",
+      "problem_id": "p02712",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "FizzBuzz 数值项求和（公式版）",
+      "features": "等差数列公式、整数除法、容斥"
+    },
+    {
+      "row": 19308,
+      "sample_id": "s084177453",
+      "problem_id": "p02640",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "鹤龟组合判定",
+      "features": "单层枚举、线性关系、提前退出"
+    },
+    {
+      "row": 106236,
+      "sample_id": "s481779981",
+      "problem_id": "p03544",
+      "function": "calc",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "Lucas 数列第 N 项",
+      "features": "单层递推、多个可变状态"
+    },
+    {
+      "row": 35139,
+      "sample_id": "s718255614",
+      "problem_id": "p02731",
+      "function": "solve",
+      "correctness": false,
+      "judge_status": "Wrong Answer",
+      "title": "给定边长和的最大长方体体积",
+      "features": "整数除法、乘积计算；需求含实数精度要求"
+    }
+  ]
+}

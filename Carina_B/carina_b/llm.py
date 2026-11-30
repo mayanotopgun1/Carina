@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+from http.client import HTTPException
 import json
 import logging
 import os
@@ -12,6 +13,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Mapping, Optional
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+
+from .config import get_config
 
 try:
     from API.LLM import API_URL, DEFAULT_MODEL, load_api_key
@@ -28,6 +31,27 @@ logger = logging.getLogger(__name__)
 # The official deepseek-flash currently serves V4.1-Flash-1017. DMX lists
 # that same version under its full identifier rather than the official alias.
 DMX_MODEL_ALIASES = {'deepseek-flash': 'deepseek-v4.1-flash-1017'}
+TOKEN_RECOVERY_MAX_TOKENS = 65536
+_LOW_THINKING_STAGES = {
+    'agent3-syntax-fix', 'agent3-repair-EX1', 'agent7-plan-hunt', 'agent7-tighten',
+}
+_STAGE_THINKING_POLICY = {
+    'agent1-req-round1': ('disabled', None),
+    'agent1-req-round2': ('disabled', None),
+    'agent4-req-trans': ('disabled', None),
+    'agent2-spec-round1': ('enabled', 'low'),
+    'agent2-spec-round2': ('enabled', 'low'),
+    'agent3-syntax-fix': ('enabled', 'low'),
+    'agent3-diagnose': ('enabled', 'low'),
+    'agent3-repair-PS1': ('enabled', 'low'),
+    'agent3-repair-PS2': ('enabled', 'low'),
+    'agent5-drift-check': ('enabled', 'low'),
+    'agent6-test-gen': ('enabled', 'low'),
+    'agent3-repair-EX1': ('enabled', 'low'),
+    'agent3-repair-PS3': ('enabled', 'low'),
+    'agent7-plan-hunt': ('enabled', 'low'),
+    'agent7-tighten': ('enabled', 'low'),
+}
 
 
 def _load_provider_key(variable: str) -> str:
@@ -59,6 +83,10 @@ class LLMError(RuntimeError):
     """A model request, response, or schema validation failure."""
 
 
+class LLMTokenLimitError(LLMError):
+    """Generation exhausted its budget before a usable response completed."""
+
+
 class LLMClient:
     """Bounded JSON client with an explicit provider and separate cache identity."""
 
@@ -72,45 +100,68 @@ class LLMClient:
         api_url: Optional[str] = None,
         key_loader: Optional[Callable[[], str]] = None,
         backend: Optional[str] = None,
+        reuse_cache: Optional[bool] = None,
     ) -> None:
-        self.backend = (backend or os.environ.get('CARINA_LLM_BACKEND', 'deepseek')).strip().lower()
+        settings = get_config()
+        self.reuse_cache = settings.reuse_cache if reuse_cache is None else reuse_cache
+        if type(self.reuse_cache) is not bool:
+            raise LLMError('reuse_cache 必须是布尔值')
+        self.backend = (backend or os.environ.get('CARINA_LLM_BACKEND', settings.backend)).strip().lower()
         if self.backend not in {'deepseek', 'dmx-deepseek', 'kimi'}:
             raise LLMError('CARINA_LLM_BACKEND 必须是 deepseek、dmx-deepseek 或 kimi')
         if self.backend in {'deepseek', 'dmx-deepseek'}:
-            self.model = model or os.environ.get('DEEPSEEK_MODEL', 'deepseek-flash')
+            self.model = model or os.environ.get('DEEPSEEK_MODEL', settings.deepseek_model)
             if self.backend == 'dmx-deepseek':
                 self.label = 'DMX DeepSeek'
-                self.api_url = api_url or os.environ.get('DMX_API_URL', 'https://www.dmxapi.cn/v1/chat/completions')
+                self.api_url = api_url or os.environ.get('DMX_API_URL', settings.dmx_api_url or 'https://www.dmxapi.cn/v1/chat/completions')
                 self._key_loader = key_loader or load_dmx_key
             else:
                 self.label = 'DeepSeek'
-                self.api_url = api_url or os.environ.get('DEEPSEEK_API_URL', 'https://api.deepseek.com/chat/completions')
+                self.api_url = api_url or os.environ.get('DEEPSEEK_API_URL', settings.deepseek_api_url or 'https://api.deepseek.com/chat/completions')
                 self._key_loader = key_loader or load_deepseek_key
-            thinking = os.environ.get('DEEPSEEK_THINKING', 'enabled').strip().lower()
+            thinking = os.environ.get('DEEPSEEK_THINKING', settings.thinking).strip().lower()
             if thinking not in {'enabled', 'disabled'}:
                 raise LLMError('DEEPSEEK_THINKING 必须是 enabled 或 disabled')
-            self.generation = {'temperature': 1, 'max_tokens': 8192,
+            reasoning_effort = os.environ.get('DEEPSEEK_REASONING_EFFORT', settings.reasoning_effort).strip().lower()
+            if reasoning_effort not in {'low', 'high', 'max'}:
+                raise LLMError('DEEPSEEK_REASONING_EFFORT 必须是 low、high 或 max')
+            try:
+                max_tokens = int(os.environ.get('DEEPSEEK_MAX_TOKENS', str(settings.max_tokens)))
+            except ValueError:
+                raise LLMError('DEEPSEEK_MAX_TOKENS 必须是正整数') from None
+            if max_tokens <= 0:
+                raise LLMError('DEEPSEEK_MAX_TOKENS 必须是正整数')
+            self.generation = {'temperature': 1, 'max_tokens': max_tokens,
                                'thinking': {'type': thinking},
                                'response_format': {'type': 'json_object'}}
+            if thinking == 'enabled':
+                self.generation['reasoning_effort'] = reasoning_effort
             if self.backend == 'dmx-deepseek':
                 # DMX documents this switch for its Flash routes. Keep the
                 # native switch in sync for routes accepting DeepSeek format.
                 self.generation['enable_thinking'] = thinking == 'enabled'
+            self._stage_thinking_active = (
+                bool(getattr(settings, 'stage_thinking', False))
+                and 'DEEPSEEK_THINKING' not in os.environ
+                and 'DEEPSEEK_REASONING_EFFORT' not in os.environ
+            )
         else:
             self.label = 'Kimi'
-            self.model = model or os.environ.get('KIMI_MODEL', DEFAULT_MODEL)
-            self.api_url = api_url or os.environ.get('MOONSHOT_API_URL', API_URL)
+            self.model = model or os.environ.get('KIMI_MODEL', settings.kimi_model)
+            self.api_url = api_url or os.environ.get('MOONSHOT_API_URL', settings.kimi_api_url or API_URL)
             self._key_loader = key_loader or load_api_key
             self.generation = {'temperature': 1, 'response_format': {'type': 'json_object'}}
-        fallback_timeout = os.environ.get('CARINA_KIMI_TIMEOUT', '180') if self.backend == 'kimi' else '180'
-        fallback_retries = os.environ.get('CARINA_KIMI_RETRIES', '1') if self.backend == 'kimi' else '1'
+            self._stage_thinking_active = False
+        fallback_timeout = os.environ.get('CARINA_KIMI_TIMEOUT', str(settings.llm_timeout)) if self.backend == 'kimi' else str(settings.llm_timeout)
+        fallback_retries = os.environ.get('CARINA_KIMI_RETRIES', str(settings.llm_retries)) if self.backend == 'kimi' else str(settings.llm_retries)
         self.timeout = max(1.0, float(timeout if timeout is not None else os.environ.get('CARINA_LLM_TIMEOUT', fallback_timeout)))
         self.retries = max(0, min(5, int(retries if retries is not None else os.environ.get('CARINA_LLM_RETRIES', fallback_retries))))
         root = Path(out_dir or Path.cwd())
         self.trace_dir = root / "llm_traces"
         self.cache_dir = Path(cache_dir) if cache_dir else root / "llm_cache"
         self.trace_dir.mkdir(parents=True, exist_ok=True)
-        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        if self.reuse_cache:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
 
     @property
     def request_model(self) -> str:
@@ -127,6 +178,9 @@ class LLMClient:
             identity['request_model'] = self.request_model
         return identity
 
+    def cache_identity_for_stage(self, stage: str) -> Dict[str, Any]:
+        return {**self.cache_identity, 'generation': self._generation_for_stage(stage)}
+
     @staticmethod
     def _digest(stage: str, function_id: str, system: str, payload: Mapping[str, Any], model: str,
                 config: Optional[Mapping[str, Any]] = None, schema: Optional[Mapping[str, Any]] = None) -> str:
@@ -138,7 +192,11 @@ class LLMClient:
     def _schema_check(value: Any, schema: Mapping[str, Any], at: str = "$" ) -> None:
         kind = schema.get("type")
         kinds = {"object": dict, "array": list, "string": str, "boolean": bool, "integer": int, "number": (int, float), "null": type(None)}
-        if kind in kinds and (not isinstance(value, kinds[kind]) or kind in {"integer", "number"} and isinstance(value, bool)):
+        allowed = kind if isinstance(kind, list) else [kind]
+        recognized = [item for item in allowed if isinstance(item, str) and item in kinds]
+        if recognized and not any(isinstance(value, kinds[item])
+                                  and not (item in {"integer", "number"} and isinstance(value, bool))
+                                  for item in recognized):
             raise LLMError(f"{at}: expected {kind}")
         if "enum" in schema and value not in schema["enum"]:
             raise LLMError(f"{at}: value must be one of {schema['enum']}")
@@ -175,6 +233,28 @@ class LLMClient:
                 raise LLMError(f"{self.label} JSON validation failed: {exc}") from exc
         return value
 
+    def _token_limit_message(self, usage: Any, content: str, limit: Any = None) -> str:
+        details = usage if isinstance(usage, dict) else {}
+        tokens = details.get('completion_tokens')
+        breakdown = details.get('completion_tokens_details')
+        reasoning = breakdown.get('reasoning_tokens') if isinstance(breakdown, dict) else None
+        parts = [f'{self.label} 生成达到 token 上限 {limit if limit is not None else self.generation.get("max_tokens", "供应商配置")}']
+        if type(tokens) is int:
+            parts.append(f'生成 {tokens} tokens')
+        if type(reasoning) is int:
+            parts.append(f'其中思考 {reasoning} tokens')
+        if not content.strip():
+            if type(tokens) is int and type(reasoning) is int and tokens == reasoning and tokens > 0:
+                parts.append('报告的生成额度全部用于思考，未收到 JSON 正文')
+            else:
+                parts.append('未收到 JSON 正文')
+        else:
+            parts.append(f'返回正文被截断（{len(content)} 字符），未采用为有效结果')
+        parts.append('停止相同预算的自动重试')
+        if self.backend in {'deepseek', 'dmx-deepseek'}:
+            parts.append('可通过 DEEPSEEK_MAX_TOKENS 调整上限')
+        return '；'.join(parts)
+
     @staticmethod
     def _sanitize(value: Any, key: str = "") -> Any:
         if isinstance(value, dict):
@@ -188,6 +268,25 @@ class LLMClient:
             return value
         return value
 
+    def _generation_for_stage(self, stage: str) -> Dict[str, Any]:
+        gen = dict(self.generation)
+        if not getattr(self, '_stage_thinking_active', False):
+            return gen
+        if gen['thinking']['type'] == 'disabled' and stage not in _LOW_THINKING_STAGES:
+            return gen
+        policy = _STAGE_THINKING_POLICY.get(stage)
+        if policy is None:
+            return gen
+        mode, effort = policy
+        gen['thinking'] = {'type': mode}
+        if mode == 'enabled' and effort:
+            gen['reasoning_effort'] = effort
+        else:
+            gen.pop('reasoning_effort', None)
+        if self.backend == 'dmx-deepseek':
+            gen['enable_thinking'] = (mode == 'enabled')
+        return gen
+
     def complete_json(
         self,
         stage: str,
@@ -198,18 +297,45 @@ class LLMClient:
         schema: Optional[Mapping[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Send prompt and task data; validate responses against the local schema."""
-        digest = self._digest(stage, function_id, system, payload, self.model, self.cache_identity, schema)
-        cache_path = self.cache_dir / f"{digest}.json"
-        trace_base = {**self.cache_identity, "stage": stage, "function_id": function_id,
-                      "digest": digest, "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
-        if cache_path.exists():
+        base_identity = self.cache_identity_for_stage(stage)
+        base_generation = base_identity['generation']
+
+        def material(generation):
+            identity = {**base_identity, 'generation': dict(generation)}
+            digest = self._digest(stage, function_id, system, payload, self.model, identity, schema)
+            trace = {**identity, "stage": stage, "function_id": function_id,
+                     "digest": digest, "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+            if generation != base_generation:
+                trace['requested_generation'] = dict(base_generation)
+            return self.cache_dir / f"{digest}.json", trace
+
+        cache_path, trace_base = material(base_generation)
+        recovery_path = cache_path.with_suffix('.recovery')
+        allowed_budgets = []
+        budget = base_generation.get('max_tokens')
+        if self.backend in {'deepseek', 'dmx-deepseek'}:
+            for _ in range(self.retries):
+                if budget >= TOKEN_RECOVERY_MAX_TOKENS:
+                    break
+                budget = min(budget * 2, TOKEN_RECOVERY_MAX_TOKENS)
+                allowed_budgets.append(budget)
+        candidates = [(cache_path, trace_base)] if self.reuse_cache else []
+        if self.reuse_cache and allowed_budgets and recovery_path.is_file():
             try:
-                result = self._validate(json.loads(cache_path.read_text(encoding="utf-8")), validator, schema)
-                self._write_trace({**trace_base, "status": "cache-hit", "cache": str(cache_path)})
-                logger.info('复用模型响应缓存：%s/%s（本次未发送 API 请求）', stage, function_id)
-                return result
-            except (OSError, json.JSONDecodeError, LLMError):
-                cache_path.unlink(missing_ok=True)
+                recovered_budget = json.loads(recovery_path.read_text(encoding='utf-8')).get('max_tokens')
+                if recovered_budget in allowed_budgets:
+                    candidates.append(material({**base_generation, 'max_tokens': recovered_budget}))
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass
+        for candidate_path, candidate_trace in candidates:
+            if candidate_path.exists():
+                try:
+                    result = self._validate(json.loads(candidate_path.read_text(encoding="utf-8")), validator, schema)
+                    self._write_trace({**candidate_trace, "status": "cache-hit", "cache": str(candidate_path)})
+                    logger.info('复用模型响应缓存：%s/%s（本次未发送 API 请求）', stage, function_id)
+                    return result
+                except (OSError, json.JSONDecodeError, LLMError):
+                    candidate_path.unlink(missing_ok=True)
 
         # Key loading happens only immediately before request, and key is never logged.
         try:
@@ -220,17 +346,20 @@ class LLMClient:
             raise LLMError(f"{self.label} API Key 不可用，请在环境变量或 API/.env 中配置 {variable}") from None
         if not isinstance(key, str) or not key.strip():
             raise LLMError(f'{self.label} API Key 为空')
+        original_messages = [{"role": "system", "content": system},
+                             {"role": "user", "content": json.dumps({"task": payload}, ensure_ascii=False, indent=2)}]
         request_body = {
             "model": self.request_model,
-            **self.generation,
-            "messages": [{"role": "system", "content": system},
-                         {"role": "user", "content": json.dumps({"task": payload}, ensure_ascii=False, indent=2)}],
+            **base_generation,
+            "messages": list(original_messages),
         }
         last: Optional[Exception] = None
         started = time.monotonic()
         attempts_made = 0
         for attempt in range(self.retries + 1):
             attempts_made = attempt + 1
+            generation = {k: request_body[k] for k in base_generation if k in request_body}
+            cache_path, trace_base = material(generation)
             req = Request(self.api_url, data=json.dumps(request_body, ensure_ascii=False).encode("utf-8"), headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"}, method="POST")
             try:
                 model_label = self.model if self.request_model == self.model else self.model + ' → ' + self.request_model
@@ -244,14 +373,22 @@ class LLMClient:
                 if not isinstance(content, str):
                     raise LLMError(f"{self.label} message.content 不是文本。")
                 usage = envelope.get("usage") if isinstance(envelope, dict) else None
+                finish_reason = choice.get('finish_reason')
+                if finish_reason == 'length':
+                    failure = LLMTokenLimitError(self._token_limit_message(usage, content, request_body.get('max_tokens')))
+                    self._write_trace(self._sanitize({**trace_base,
+                        'response_model': envelope.get('model'), 'status': 'token-limit',
+                        'attempt': attempts_made, 'finish_reason': finish_reason,
+                        'elapsed_ms': round((time.monotonic() - started) * 1000),
+                        'request': request_body, 'raw_response': content, 'usage': usage,
+                        'error': str(failure)}, key))
+                    raise failure
                 try:
-                    if choice.get('finish_reason') == 'length':
-                        raise LLMError(f'{self.label} 输出达到 token 上限，JSON 未完成')
                     parsed = self._extract_json(content)
                     result = self._validate(parsed, validator, schema)
                 except LLMError as validation_error:
                     safe_error = str(self._sanitize(str(validation_error), key))
-                    self._write_trace(self._sanitize({**trace_base, "response_model": envelope.get('model'), "status": "invalid-response", "attempt": attempts_made, "request": request_body, "raw_response": content, "usage": usage, "validation_error": safe_error}, key))
+                    self._write_trace(self._sanitize({**trace_base, "response_model": envelope.get('model'), "status": "invalid-response", "attempt": attempts_made, "finish_reason": finish_reason, "request": request_body, "raw_response": content, "usage": usage, "validation_error": safe_error}, key))
                     # Give the next request the actual failed answer and the
                     # concrete validation feedback. Repeating an unchanged
                     # prompt cannot reliably correct malformed stage output.
@@ -259,10 +396,25 @@ class LLMClient:
                     request_body["messages"].append({"role": "user", "content": json.dumps({"validation_error": safe_error}, ensure_ascii=False)})
                     raise
                 safe_result = self._sanitize(result, key)
-                cache_path.write_text(json.dumps(safe_result, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
-                self._write_trace(self._sanitize({**trace_base, "response_model": envelope.get('model'), "status": "ok", "attempt": attempts_made, "elapsed_ms": round((time.monotonic() - started) * 1000), "request": request_body, "raw_response": content, "usage": usage, "cache": str(cache_path)}, key))
+                if self.reuse_cache:
+                    cache_path.write_text(json.dumps(safe_result, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
+                    if generation.get('max_tokens', 0) > self.generation.get('max_tokens', 0):
+                        recovery_path.write_text(json.dumps({'max_tokens': generation['max_tokens']}), encoding='utf-8')
+                self._write_trace(self._sanitize({**trace_base, "response_model": envelope.get('model'), "status": "ok", "attempt": attempts_made, "finish_reason": finish_reason, "elapsed_ms": round((time.monotonic() - started) * 1000), "request": request_body, "raw_response": content, "usage": usage, "cache": str(cache_path) if self.reuse_cache else None, 'cache_reuse': self.reuse_cache}, key))
                 logger.info('%s 响应已通过格式校验：%s/%s', self.label, stage, function_id)
                 return safe_result
+            except LLMTokenLimitError as exc:
+                last = exc
+                current_budget = request_body.get('max_tokens')
+                if (self.backend not in {'deepseek', 'dmx-deepseek'}
+                        or attempt >= self.retries or current_budget >= TOKEN_RECOVERY_MAX_TOKENS):
+                    break
+                request_body['max_tokens'] = min(current_budget * 2, TOKEN_RECOVERY_MAX_TOKENS)
+                # Regenerate the complete answer from the original task. A
+                # truncated response never becomes a continuation or a patch.
+                request_body['messages'] = list(original_messages)
+                logger.warning('%s 达到 token 上限；剩余重试将预算从 %s 提高至 %s，重新生成完整 JSON',
+                               self.label, current_budget, request_body['max_tokens'])
             except HTTPError as exc:
                 body = exc.read(1024).decode("utf-8", errors="replace")
                 last = LLMError(f"{self.label} HTTP {exc.code}: {self._sanitize(body, key)[:300]}")
@@ -271,13 +423,14 @@ class LLMClient:
                                        'insufficient balance', 'insufficient_balance'))
                 if permanent_quota or exc.code < 500 and exc.code not in (408, 429):
                     break
-            except (URLError, TimeoutError, OSError, json.JSONDecodeError, KeyError, IndexError, TypeError, LLMError) as exc:
+            except (URLError, HTTPException, TimeoutError, OSError, json.JSONDecodeError, KeyError, IndexError, TypeError, LLMError) as exc:
                 detail = str(exc) if isinstance(exc, LLMError) else f"{self.label} 请求失败：{exc}"
                 last = LLMError(str(self._sanitize(detail, key)))
             if attempt < self.retries:
                 time.sleep(min(2.0 * (2 ** attempt) + random.random() * 0.2, 8.0))
         self._write_trace({**trace_base, "status": "error", "attempts": attempts_made, "error": str(self._sanitize(str(last), key))[:500], "elapsed_ms": round((time.monotonic() - started) * 1000)})
-        raise LLMError(f"{self.label} 阶段 {stage}/{function_id} 未完成：{self._sanitize(str(last), key)}") from None
+        error_type = LLMTokenLimitError if isinstance(last, LLMTokenLimitError) else LLMError
+        raise error_type(f"{self.label} 阶段 {stage}/{function_id} 未完成：{self._sanitize(str(last), key)}") from None
 
     @staticmethod
     def _extract_json(content: str) -> Dict[str, Any]:

@@ -1,9 +1,10 @@
 import copy
+import json
 import unittest
 from unittest.mock import Mock
 
 from Carina_B.arifact.agent.Agent3_ProofRepair.agent import (
-    ProofRepairAgent, validate_cheat_repair, validate_proof_completion,
+    ProofRepairAgent, validate_cheat_repair, validate_diagnosis, validate_proof_completion,
     validate_repair, validate_syntax_repair,
 )
 from Carina_B.carina_b.llm import LLMError
@@ -11,6 +12,116 @@ from Carina_B.carina_b.inventory import SourceError
 
 
 class ProofRepairAgentTests(unittest.TestCase):
+    def test_diagnosis_reads_actual_material_and_returns_only_the_selected_kind(self):
+        source, log = 'fn solve() {}', 'error: postcondition not satisfied'
+        client = Mock()
+
+        def respond(stage, local_id, prompt, payload, validator, schema):
+            self.assertEqual(stage, 'agent3-diagnose')
+            self.assertEqual(local_id, 'local-function-id')
+            self.assertEqual(payload, {'source': source, 'verification_log': log, 'functions': ['solve']})
+            self.assertEqual(set(schema['required']), {'kind'})
+            self.assertFalse(schema['additionalProperties'])
+            self.assertEqual(set(schema['properties']['kind']['enum']),
+                             {'syntax', 'proof_config', 'proof_completion', 'other'})
+            for header in ('【总结】', '【输入】', '【输出】'):
+                self.assertIn(header, prompt)
+            for token in ('#[verifier::nonlinear]', '#[verifier::rlimit(20)]', 'invariant', 'assert'):
+                self.assertIn(token, prompt)
+            self.assertNotRegex(prompt, r'\b(?:PS[1234]|EX1|Agent\d*|run|cache)\b')
+            self.assertNotIn('local-function-id', prompt)
+            self.assertNotIn('schema', payload)
+            answer = {'kind': 'proof_completion'}
+            validator(answer)
+            return answer
+
+        client.complete_json.side_effect = respond
+        self.assertEqual(ProofRepairAgent(client).diagnose(source, log, ['solve'], 'local-function-id'),
+                         {'kind': 'proof_completion'})
+        client.complete_json.assert_called_once()
+
+    def test_diagnosis_validates_the_exact_answer_even_without_client_validation(self):
+        for kind in ('syntax', 'proof_config', 'proof_completion', 'other'):
+            validate_diagnosis({'kind': kind})
+        for answer in ({'kind': 'PS2'}, {'kind': 'blocked'}, {'kind': None}, {}, [], 'syntax',
+                       {'kind': 'syntax', 'reason': 'Extra analysis.'},
+                       {'kind': 'syntax', 'action': 'Extra advice.'}):
+            client = Mock()
+            client.complete_json.return_value = answer
+            with self.subTest(answer=answer), self.assertRaises(ValueError):
+                ProofRepairAgent(client).diagnose('fn solve() {}', 'log', ['solve'], 'id')
+
+    def test_diagnosis_history_projects_public_fields_and_copies_nested_material(self):
+        history = [{
+            'diagnosis': {'kind': 'proof_config', 'strategy': 'PS1', 'sample_id': 'local-id'},
+            'decision': {'reason': 'The setting was already present.', 'functions': [{
+                'name': 'solve', 'attributes': ['#[verifier::nonlinear]'],
+                'sample_id': 'local-id', 'api_key': 'local-private-metadata'}],
+                'decision_path': '/local/round1/repair.json'},
+            'outcome': {'status': 'no_change', 'reason': 'No source change was applied.',
+                        'path': '/local/round1'},
+            'strategy': 'PS1', 'run': '/local/run1', 'api_key': 'local-private-metadata',
+        }, {
+            'diagnosis': {'kind': 'proof_completion'},
+            'decision': {'reason': 'Supply the loop induction relation.', 'annotations': [{
+                'site': 'solve.loop1', 'kind': 'invariant', 'text': 'invariant i <= n,',
+                'local_offset': 99}]},
+            'outcome': {'status': 'unproved', 'reason': 'A postcondition remains unproved.'},
+        }]
+        original = copy.deepcopy(history)
+        expected = [{
+            'diagnosis': {'kind': 'proof_config'},
+            'decision': {'reason': 'The setting was already present.', 'functions': [{
+                'name': 'solve', 'attributes': ['#[verifier::nonlinear]']}]},
+            'outcome': {'status': 'no_change', 'reason': 'No source change was applied.'},
+        }, {
+            'diagnosis': {'kind': 'proof_completion'},
+            'decision': {'reason': 'Supply the loop induction relation.', 'annotations': [{
+                'site': 'solve.loop1', 'kind': 'invariant', 'text': 'invariant i <= n,'}]},
+            'outcome': {'status': 'unproved', 'reason': 'A postcondition remains unproved.'},
+        }]
+        client = Mock()
+
+        def respond(stage, local_id, prompt, payload, validator, schema):
+            self.assertEqual(payload['history'], expected)
+            self.assertEqual(set(payload), {'source', 'verification_log', 'functions', 'history'})
+            for private in ('local-id', 'local-private-metadata', '/local/', 'PS1', 'local_offset'):
+                self.assertNotIn(private, str(payload))
+            payload['history'][0]['decision']['functions'][0]['attributes'].append('payload mutation')
+            payload['history'][1]['decision']['annotations'][0]['text'] = 'payload mutation'
+            payload['history'][0]['outcome']['status'] = 'payload mutation'
+            return {'kind': 'proof_completion'}
+
+        client.complete_json.side_effect = respond
+        result = ProofRepairAgent(client).diagnose('fn solve() {}', 'actual log', ['solve'], 'id', history)
+        self.assertEqual(result, {'kind': 'proof_completion'})
+        self.assertEqual(history, original)
+
+    def test_diagnosis_accepts_history_without_a_suggestion_and_rejects_malformed_history(self):
+        client = Mock()
+        client.complete_json.return_value = {'kind': 'other'}
+        history = [{'diagnosis': {'kind': 'other'}, 'outcome': {
+            'status': 'other', 'reason': 'No supported repair was selected.'}}]
+        self.assertEqual(ProofRepairAgent(client).diagnose('fn solve() {}', 'log', ['solve'], 'id', history),
+                         {'kind': 'other'})
+        self.assertEqual(ProofRepairAgent(client).diagnose('fn solve() {}', 'log', ['solve'], 'id', []),
+                         {'kind': 'other'})
+        self.assertEqual(client.complete_json.call_args.args[3]['history'], [])
+        base = {'diagnosis': {'kind': 'syntax'},
+                'decision': {'reason': 'Recorded suggestion.', 'functions': []},
+                'outcome': {'status': 'no_change', 'reason': 'No source change.'}}
+        cases = ['invalid', {}, [None], [[]], [{}],
+                 [{**base, 'diagnosis': None}], [{**base, 'diagnosis': {'kind': 'PS2'}}],
+                 [{**base, 'outcome': None}], [{**base, 'outcome': {'status': '', 'reason': 'Unknown.'}}],
+                 [{**base, 'outcome': {'status': 'no_change'}}],
+                 [{**base, 'decision': {'reason': 'Recorded.', 'annotations': []}}],
+                 [{**base, 'diagnosis': {'kind': 'other'}}]]
+        for invalid in cases:
+            failing = Mock()
+            with self.subTest(history=invalid), self.assertRaises(LLMError):
+                ProofRepairAgent(failing).diagnose('fn solve() {}', 'log', ['solve'], 'id', invalid)
+            failing.complete_json.assert_not_called()
+
     def test_request_contains_actual_source_log_and_targets_only(self):
         source = 'fn multiply(a: i32, b: i32) -> i32 { a * b }'
         log = 'error: possible arithmetic underflow/overflow'
@@ -69,6 +180,41 @@ class ProofRepairAgentTests(unittest.TestCase):
                 client.complete_json.return_value = answer
                 with self.assertRaises(ValueError):
                     ProofRepairAgent(client).situation1('fn f() {}', 'proof failed', ['f'], 'id')
+
+    def test_model_validation_feedback_explains_fields_without_internal_strategy_names(self):
+        cases = [
+            ('PS1', {'reason': 'Proposed change.', 'functions': [], 'extra': True},
+             ValueError, ('reason', 'functions')),
+            ('PS1', {'reason': 'Proposed change.', 'functions': [{'name': 'solve'}]},
+             ValueError, ('name', 'attributes')),
+            ('PS2', {'reason': 'Proposed change.', 'functions': [{'name': 'solve'}]},
+             ValueError, ('name', 'spec', 'contract', 'attributes')),
+            ('PS3', {'reason': 'Proposed change.', 'annotations': [{'site': 'solve.loop1'}]},
+             ValueError, ('site', 'kind', 'text')),
+            ('PS3', {'reason': 'Proposed change.', 'annotations': [{
+                'site': 'solve.loop1', 'kind': 'invariant', 'text': 'i = n;'}]},
+             SourceError, ('proof annotation', 'assignment')),
+        ]
+        for strategy, invalid, error_type, fields in cases:
+            with self.subTest(strategy=strategy, invalid=invalid):
+                client = Mock()
+
+                def respond(stage, local_id, prompt, payload, validator, schema):
+                    with self.assertRaises(error_type) as raised:
+                        validator(invalid)
+                    self.assertIs(type(raised.exception), error_type)
+                    feedback = str(raised.exception)
+                    self.assertNotRegex(feedback, r'(?i)\b(?:PS\d+|Agent\d*|Round\d*)\b')
+                    for field in fields:
+                        self.assertIn(field, feedback)
+                    field = 'annotations' if strategy == 'PS3' else 'functions'
+                    answer = {'reason': 'No additional change.', field: []}
+                    validator(answer)
+                    return answer
+
+                client.complete_json.side_effect = respond
+                self.normal_call(strategy, client, None)
+                client.complete_json.assert_called_once()
 
     def test_unchecked_assumptions_or_source_injection_rejected(self):
         for attribute in ('#[verifier::external_body]', '#[cfg(false)]',
@@ -166,13 +312,20 @@ class ProofRepairAgentTests(unittest.TestCase):
                     ProofRepairAgent(client).situation2('fn f() {}', 'syntax error', ['f'], 'id', specification)
         client.complete_json.assert_not_called()
         specification = {'sample_id': 'local-only', 'correctness': False, 'functions': [{
-            'name': 'f', 'spec': '', 'contract': '', 'attributes': [], 'status': 'local-only',
+            'name': 'f', 'spec': 'pub open spec fn identity(x: int) -> int { x }',
+            'contract': 'ensures true,', 'attributes': ['#[verifier::rlimit(10)]'],
+            'status': 'local-only',
+            'concept_mapping': [{'concept': 'returned value', 'spec_symbols': ['identity.result']}],
         }]}
+        original = copy.deepcopy(specification)
         ProofRepairAgent(client).situation2('fn f() {}', 'syntax error', ['f'], 'id', specification)
         payload = client.complete_json.call_args.args[3]
         self.assertEqual(payload['specification'], {'functions': [{
-            'name': 'f', 'spec': '', 'contract': '', 'attributes': [],
+            'name': 'f', 'spec': 'pub open spec fn identity(x: int) -> int { x }',
+            'contract': 'ensures true,', 'attributes': ['#[verifier::rlimit(10)]'],
         }]})
+        self.assertNotIn('concept_mapping', json.dumps(payload))
+        self.assertEqual(specification, original)
 
     def test_cheat_request_uses_latest_source_full_implementation_and_local_field_patch(self):
         source = 'fn solve(x: i32) -> (result: i32) ensures result == x + 1, { x }'
@@ -183,7 +336,7 @@ class ProofRepairAgentTests(unittest.TestCase):
             'attributes': [], 'judge_status': 'local-only',
         }]}
         original = copy.deepcopy(specification)
-        answer = {'reason': '按现有返回行为调整合约以通过本次验证。',
+        answer = {'annotations': [],
                   'functions': [{'name': 'solve', 'contract': 'ensures result == x,'}]}
         client = Mock()
 
@@ -192,6 +345,7 @@ class ProofRepairAgentTests(unittest.TestCase):
             self.assertEqual(local_id, 'local-case-id')
             self.assertEqual(payload, {
                 'source': source, 'verification_log': log, 'functions': ['solve'],
+                'sites': [], 'annotations': [],
                 'implementation': implementation,
                 'specification': {'functions': [{
                     'name': 'solve', 'spec': '', 'contract': 'ensures result == x + 1,',
@@ -201,9 +355,11 @@ class ProofRepairAgentTests(unittest.TestCase):
             self.assertNotIn('local-case-id', prompt)
             self.assertNotIn('correctness', str(payload))
             self.assertNotIn('judge_status', str(payload))
-            self.assertIn('作弊修复', prompt)
-            self.assertIn('实现是固定输入', prompt)
-            self.assertEqual(set(schema['required']), {'reason', 'functions'})
+            self.assertIn('在给定规约的基础上', prompt)
+            self.assertIn('沿用已有的功能概念和数学定义结构', prompt)
+            self.assertIn('证明代码', prompt)
+            self.assertNotIn('reason', prompt)
+            self.assertEqual(set(schema['required']), {'annotations', 'functions'})
             fields = schema['properties']['functions']['items']
             self.assertFalse(fields['additionalProperties'])
             self.assertEqual(set(fields['properties']), {'name', 'spec', 'contract', 'attributes'})
@@ -219,16 +375,16 @@ class ProofRepairAgentTests(unittest.TestCase):
         client.complete_json.assert_called_once()
 
     def test_cheat_repair_accepts_specification_changes_and_empty_decision(self):
-        validate_cheat_repair({'reason': '调整合约。', 'functions': [{
+        validate_cheat_repair({'annotations': [], 'functions': [{
             'name': 'f', 'contract': 'requires x == 0, ensures result == 0,',
             'spec': '', 'attributes': ['#[verifier::nonlinear]'],
         }]}, ['f'])
-        validate_cheat_repair({'reason': '没有可应用的调整。', 'functions': []}, ['f'])
+        validate_cheat_repair({'annotations': [], 'functions': []}, ['f'])
 
     def test_cheat_response_cannot_replace_implementation_or_signature(self):
         for field in ('source', 'body', 'signature', 'implementation'):
             with self.subTest(field=field):
-                answer = {'reason': '调整。', 'functions': [{'name': 'f', field: 'fn f() {}'}]}
+                answer = {'annotations': [], 'functions': [{'name': 'f', field: 'fn f() {}'}]}
                 client = Mock()
                 client.complete_json.return_value = answer
                 with self.assertRaises(ValueError):
@@ -236,9 +392,9 @@ class ProofRepairAgentTests(unittest.TestCase):
                         'fn f() {}', 'proof failed', ['f'], 'id',
                         {'functions': [{'name': 'f', 'spec': '', 'contract': '', 'attributes': []}]},
                         'fn f() {}')
-        for answer in ({'reason': '调整。', 'functions': [], 'source': 'replacement source'},
-                       {'reason': '调整。', 'functions': [{'name': 'other', 'contract': ''}]},
-                       {'reason': '调整。', 'functions': [{'name': 'f'}]}):
+        for answer in ({'annotations': [], 'functions': [], 'source': 'replacement source'},
+                       {'annotations': [], 'functions': [{'name': 'other', 'contract': ''}]},
+                       {'annotations': [], 'functions': [{'name': 'f'}]}):
             with self.subTest(answer=answer), self.assertRaises(ValueError):
                 validate_cheat_repair(answer, ['f'])
 
@@ -246,7 +402,7 @@ class ProofRepairAgentTests(unittest.TestCase):
         for attribute in ('#[verifier::external_body]', '#[cfg(false)]',
                           '#[verifier::nonlinear]\nfn replacement() {}'):
             with self.subTest(attribute=attribute), self.assertRaises(SourceError):
-                validate_cheat_repair({'reason': '调整。', 'functions': [{
+                validate_cheat_repair({'annotations': [], 'functions': [{
                     'name': 'f', 'attributes': [attribute],
                 }]}, ['f'])
 
@@ -263,12 +419,12 @@ class ProofRepairAgentTests(unittest.TestCase):
             cases.append(('contract', 'ensures true, ' + keyword + ' injected'))
         for field, text in cases:
             with self.subTest(field=field, text=text), self.assertRaises(SourceError):
-                validate_cheat_repair({'reason': '调整。', 'functions': [{
+                validate_cheat_repair({'annotations': [], 'functions': [{
                     'name': 'f', field: text,
                 }]}, ['f'])
 
     def test_cheat_patch_accepts_balanced_quantifiers_math_functions_and_literals(self):
-        validate_cheat_repair({'reason': '调整数学定义和量词合约。', 'functions': [{
+        validate_cheat_repair({'annotations': [], 'functions': [{
             'name': 'f',
             'spec': ('pub open spec fn all_nonnegative(xs: Seq<int>) -> bool {\n'
                      '    forall|i: int| 0 <= i < xs.len() ==> #[trigger] xs[i] >= 0\n'
@@ -288,6 +444,51 @@ class ProofRepairAgentTests(unittest.TestCase):
                 ProofRepairAgent(client).situation3(
                     'fn f() {}', 'proof failed', ['f'], 'id', specification, implementation)
         client.complete_json.assert_not_called()
+
+    def test_cheat_request_includes_current_proofs_and_public_sites_without_a_reason(self):
+        source = 'fn solve(n: u32) -> u32 { n }'
+        specification = {'functions': [{'name': 'solve', 'spec': '',
+                                       'contract': 'ensures result == n,', 'attributes': []}]}
+        sites = self.proof_sites()
+        sites[0]['_offset'] = 42
+        existing = [{'site': 'solve.loop1', 'kind': 'invariant', 'text': 'invariant i <= n,'}]
+        before_sites, before_existing = copy.deepcopy(sites), copy.deepcopy(existing)
+        answer = {'functions': [], 'annotations': [
+            {'site': 'solve.entry', 'kind': 'proof', 'text': 'assert(n >= 0);'}]}
+        client = Mock()
+        client.complete_json.return_value = answer
+        actual = ProofRepairAgent(client).situation3(
+            source, 'current log', ['solve'], 'id', specification, source,
+            sites=sites, annotations=existing)
+        self.assertEqual(actual, answer)
+        payload = client.complete_json.call_args.args[3]
+        self.assertEqual(payload['sites'], self.proof_sites())
+        self.assertEqual(payload['annotations'], existing)
+        self.assertNotIn('_offset', str(payload))
+        self.assertEqual(set(client.complete_json.call_args.args[5]['required']),
+                         {'functions', 'annotations'})
+        self.assertEqual((sites, existing), (before_sites, before_existing))
+
+    def test_cheat_response_requires_two_arrays_and_rejects_explanation_or_unknown_proof(self):
+        sites = self.proof_sites()
+        valid = {'site': 'solve.entry', 'kind': 'proof', 'text': 'assert(true);'}
+        for value in ({'functions': []}, {'annotations': []},
+                      {'functions': [], 'annotations': [], 'reason': 'Extra explanation.'},
+                      {'functions': [], 'annotations': [{**valid, 'site': 'missing'}]},
+                      {'functions': [], 'annotations': [valid, valid]},
+                      {'functions': [], 'annotations': [{**valid, 'kind': 'invariant'}]}):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_cheat_repair(value, ['solve'], sites)
+        with self.assertRaises(ValueError):
+            validate_cheat_repair({'functions': [], 'annotations': [valid]}, ['solve'])
+
+    def test_cheat_proof_cannot_change_executable_state_or_control_flow(self):
+        for text in ('x = 0;', 'proof { x = 0; }', 'return 0;',
+                     'proof { if true { return; } }', 'proof { assume(false); }'):
+            with self.subTest(text=text), self.assertRaises(SourceError):
+                validate_cheat_repair({'functions': [], 'annotations': [
+                    {'site': 'solve.entry', 'kind': 'proof', 'text': text}]},
+                    ['solve'], self.proof_sites())
 
     def proof_sites(self):
         return [
@@ -385,6 +586,104 @@ class ProofRepairAgentTests(unittest.TestCase):
                 'fn solve() {}', 'proof failed', ['solve'], 'id', self.proof_sites(),
                 [{'site': 'missing', 'kind': 'proof', 'text': 'assert(true);'}])
         client.complete_json.assert_not_called()
+
+    def normal_call(self, strategy, client, previous_attempt):
+        agent = ProofRepairAgent(client)
+        common = ('fn solve(n: u32) -> u32 { n }', 'current verification diagnostic',
+                  ['solve'], 'local-function-id')
+        if strategy == 'PS1':
+            return agent.situation1(*common, previous_attempt=previous_attempt)
+        if strategy == 'PS2':
+            specification = {'functions': [{'name': 'solve', 'spec': '',
+                                            'contract': 'ensures result == n,', 'attributes': []}]}
+            return agent.situation2(*common, specification, previous_attempt=previous_attempt)
+        return agent.proof_completion(*common, self.proof_sites(), [],
+                                      previous_attempt=previous_attempt)
+
+    def test_normal_retry_receives_the_previous_empty_decision_without_local_metadata(self):
+        for strategy in ('PS1', 'PS2', 'PS3'):
+            field = 'annotations' if strategy == 'PS3' else 'functions'
+            prior_decision = {'reason': 'No additional change was selected.', field: []}
+            previous = {'strategy': strategy, 'outcome': 'no_change',
+                        'decision': {**prior_decision, 'sample_id': 'local-case-id',
+                                     'api_key': 'local-private-metadata'},
+                        'run': 'local-run-path', 'correctness': False,
+                        'api_key': 'local-private-metadata'}
+            original = copy.deepcopy(previous)
+            answer = {'reason': 'No correction selected in this recorded response.', field: []}
+            client = Mock()
+            client.complete_json.return_value = answer
+            with self.subTest(strategy=strategy):
+                self.assertEqual(self.normal_call(strategy, client, previous), answer)
+                stage, local_id, prompt, payload, _, schema = client.complete_json.call_args.args
+                self.assertEqual(stage, 'agent3-repair-' + strategy)
+                self.assertEqual(local_id, 'local-function-id')
+                self.assertEqual(payload['previous_attempt'], {
+                    'outcome': 'no_change', 'decision': prior_decision})
+                self.assertIn('task.previous_attempt', prompt)
+                self.assertIn('outcome=no_change', prompt)
+                self.assertEqual(set(schema['required']), {'reason', field})
+                self.assertNotIn('local-case-id', str(payload))
+                self.assertNotIn('local-run-path', str(payload))
+                self.assertNotIn('local-private-metadata', str(payload))
+                self.assertNotIn(strategy, str(payload))
+                self.assertNotRegex(prompt, r'\b(?:PS[123]|EX1|Agent\d*|run|cache)\b')
+                self.assertEqual(previous, original)
+
+    def test_previous_model_fields_are_projected_and_not_shared_with_mutable_payload(self):
+        examples = {
+            'PS1': {'name': 'solve', 'attributes': ['#[verifier::nonlinear]']},
+            'PS2': {'name': 'solve', 'contract': 'ensures result == n,',
+                    'attributes': ['#[verifier::nonlinear]']},
+            'PS3': {'site': 'solve.loop1', 'kind': 'invariant', 'text': 'invariant i <= n,'},
+        }
+        for strategy, model_entry in examples.items():
+            field = 'annotations' if strategy == 'PS3' else 'functions'
+            previous = {'strategy': strategy, 'outcome': 'no_change', 'decision': {
+                'reason': 'The previous proposal was already present.',
+                field: [{**model_entry, 'local_offset': 99, 'sample_id': 'local-case-id',
+                         'api_key': 'local-private-metadata'}]}}
+            original = copy.deepcopy(previous)
+            captured = []
+            client = Mock()
+
+            def respond(stage, local_id, prompt, payload, validator, schema):
+                history = payload['previous_attempt']
+                captured.append(copy.deepcopy(history))
+                entry = history['decision'][field][0]
+                if 'attributes' in entry:
+                    entry['attributes'].append('payload mutation')
+                else:
+                    entry['text'] = 'payload mutation'
+                answer = {'reason': 'Recorded empty response.', field: []}
+                validator(answer)
+                return answer
+
+            client.complete_json.side_effect = respond
+            with self.subTest(strategy=strategy):
+                self.normal_call(strategy, client, previous)
+                self.assertEqual(captured, [{'outcome': 'no_change',
+                    'decision': {'reason': 'The previous proposal was already present.',
+                                 field: [model_entry]}}])
+                self.assertEqual(previous, original)
+
+    def test_invalid_previous_attempt_is_rejected_before_request(self):
+        for strategy in ('PS1', 'PS2', 'PS3'):
+            field = 'annotations' if strategy == 'PS3' else 'functions'
+            valid = {'strategy': strategy, 'outcome': 'no_change',
+                     'decision': {'reason': 'Recorded proposal.', field: []}}
+            cases = [[], 'invalid', {}, {**valid, 'strategy': 'EX1'},
+                     {**valid, 'outcome': 'applied'}, {**valid, 'decision': None},
+                     {**valid, 'decision': {'reason': '', field: []}},
+                     {**valid, 'decision': {'reason': 'Recorded.', field: {}}},
+                     {**valid, 'decision': {'reason': 'Recorded.', field: ['invalid']}},
+                     {**valid, 'decision': {'reason': 'Recorded.', field: [{'source': 'replacement'}]}}]
+            for previous in cases:
+                client = Mock()
+                with self.subTest(strategy=strategy, previous=previous):
+                    with self.assertRaises(LLMError):
+                        self.normal_call(strategy, client, previous)
+                    client.complete_json.assert_not_called()
 
 
 if __name__ == '__main__':

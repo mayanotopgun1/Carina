@@ -1,0 +1,56 @@
+{
+  "functions": [
+    {
+      "name": "solve",
+      "spec": "pub open spec fn valid_n(n: int) -> bool {\n    n == 15\n}\n\npub open spec fn correct_result(n: int, result: int) -> bool {\n    valid_n(n) && result == n * (n - 1) / 2\n        - (((n / 3) * ((n / 3) - 1) / 2) * 3\n            + ((n / 5) * ((n / 5) - 1) / 2) * 5\n            - ((n / 15) * ((n / 15) - 1) / 2) * 15)\n}",
+      "concept_mapping": [
+        {
+          "concept": "合法输入整数 N",
+          "spec_symbols": [
+            "valid_n.n"
+          ]
+        },
+        {
+          "concept": "输入整数 N",
+          "spec_symbols": [
+            "fizzbuzz_sum.n",
+            "correct_result.n"
+          ]
+        },
+        {
+          "concept": "FizzBuzz 序列第 i 项 a_i",
+          "spec_symbols": [
+            "fizzbuzz_item.i",
+            "fizzbuzz_item.result"
+          ]
+        },
+        {
+          "concept": "第 i 项的数值项取值，非数值项不计入和",
+          "spec_symbols": [
+            "numeric_value.i",
+            "numeric_value.result"
+          ]
+        },
+        {
+          "concept": "前 N 项中所有数值项的和",
+          "spec_symbols": [
+            "fizzbuzz_sum.n",
+            "fizzbuzz_sum.result"
+          ]
+        },
+        {
+          "concept": "正确输出整数结果",
+          "spec_symbols": [
+            "correct_result.result",
+            "fizzbuzz_sum.result"
+          ]
+        }
+      ],
+      "contract": "requires\n    _carina_spec_solve::valid_n(n as int),\nensures\n    _carina_spec_solve::correct_result(n as int, result as int),",
+      "attributes": [
+        "#[verifier::nonlinear]"
+      ],
+      "signature": "fn solve(n: u64) -> (result: u64)"
+    }
+  ]
+}

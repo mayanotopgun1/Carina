@@ -16,6 +16,12 @@ from Carina_B.tests.test_pipeline import RecordedClient
 
 
 class FunctionScopeTests(unittest.TestCase):
+    def setUp(self):
+        from Carina_B.carina_b.config import RunConfig, config_scope
+        configuration = config_scope(RunConfig(req_round2_enabled=True))
+        configuration.__enter__()
+        self.addCleanup(configuration.__exit__, None, None, None)
+
     def fixture(self, root, function=None):
         path = root / 'sample.json'
         code = ('// Original full program is retained for review.\n'
@@ -70,6 +76,41 @@ class FunctionScopeTests(unittest.TestCase):
         with self.assertRaises(SourceError):
             extract_function_source('fn main() {}', 'solve')
 
+    def test_extract_preserves_slice_parameter_and_option_return(self):
+        function = ('fn solve(xs: &[i64]) -> Option<i64> {\n'
+                    '    if xs.is_empty() { None } else { Some(xs[0]) }\n'
+                    '}')
+        source = function + '\nfn main() {}'
+        self.assertEqual(extract_function_source(source, 'solve'), function)
+
+    def test_extract_accepts_nested_prelude_and_structural_types(self):
+        interfaces = (
+            'fn solve(xs: &mut [i64], default: i64) -> Option<i64>',
+            'fn solve(xs: Vec<Option<i64>>, status: Result<i64, bool>) -> Result<Option<i64>, bool>',
+            'fn solve(xs: &[i64; 4], pair: (i64, bool)) -> (Option<i64>, bool)',
+            "fn solve(text: &'static str) -> String",
+            'fn solve(value: Box<Option<i64>>) -> ()',
+        )
+        for signature in interfaces:
+            with self.subTest(signature=signature):
+                function = signature + ' { loop {} }'
+                self.assertEqual(extract_function_source(function, 'solve'), function)
+
+    def test_extract_still_rejects_types_and_constants_requiring_context(self):
+        sources = (
+            'fn solve(xs: &[Custom]) -> Option<i64> { None }',
+            'fn solve(xs: &[i64; SIZE]) -> Option<i64> { None }',
+            'fn solve(xs: Vec<Custom>) -> Option<i64> { None }',
+            'fn solve(xs: std::collections::HashMap<i64, i64>) {}',
+            'fn solve<T>(xs: &[T]) -> Option<T> { None }',
+            'type Item = i64; fn solve(xs: &[Item]) -> Option<Item> { None }',
+            'use std::option::Option; fn solve(xs: &[i64]) -> Option<i64> { None }',
+            'fn helper(x: i64) -> i64 { x } fn solve(xs: &[i64]) -> Option<i64> { Some(helper(xs[0])) }',
+        )
+        for source in sources:
+            with self.subTest(source=source), self.assertRaises(SourceError):
+                extract_function_source(source, 'solve')
+
     def test_scope_changes_identity_while_preserving_original_agent_input(self):
         with tempfile.TemporaryDirectory() as tmp:
             sample, _ = self.fixture(Path(tmp))
@@ -113,9 +154,9 @@ class FunctionScopeTests(unittest.TestCase):
             requirement_request = next(payload for stage, payload in client.calls
                                        if stage == 'agent1-req-round1')
             self.assertEqual(requirement_request, {'description': sample.description})
-            self.assertEqual([payload['function']['name'] for stage, payload in client.calls
-                              if stage == 'agent2-spec'], ['solve'])
-            self.assertEqual([item['name'] for item in read_json(run / 'agent2/spec.json')['functions']],
+            self.assertEqual([payload['target']['name'] for stage, payload in client.calls
+                              if stage == 'agent2-spec-round2'], ['solve'])
+            self.assertEqual([item['name'] for item in read_json(run / 'agent2/spec_round2.json')['functions']],
                              ['solve'])
             unit = (run / 'agent2/verification.rs').read_text()
             self.assertIn('{\n    x + 1\n}', unit)
@@ -123,22 +164,25 @@ class FunctionScopeTests(unittest.TestCase):
             self.assertNotIn('original output', unit)
 
     @unittest.skipUnless(discover_verus(), 'Verus is not installed')
-    def test_omitting_function_scope_still_submits_the_entire_original_program(self):
+    def test_omitting_function_scope_retains_the_program_and_models_stdout(self):
         with tempfile.TemporaryDirectory() as tmp:
             sample, run = self.fixture(Path(tmp))
             client = RecordedClient()
             result = run_pipeline(sample, run, client)
             verification = result['verification']
-            self.assertEqual(verification['status'], 'unsupported',
+            self.assertEqual(verification['status'], 'proved',
                              (run / 'agent2/verification.log').read_text())
-            self.assertEqual(verification['verification_outcome'], 'inconclusive')
+            self.assertEqual(verification['verification_outcome'], 'proved')
             self.assertEqual(verification['proof_scope'], 'submitted_verus_unit')
             self.assertFalse(verification['program_proved'])
             self.assertFalse(verification['whole_program_requirement_proved'])
             self.assertIn('fn main()', (run / 'agent2/verification.rs').read_text())
-            self.assertIn('original output', (run / 'agent2/verification.rs').read_text())
-            self.assertEqual([payload['function']['name'] for stage, payload in client.calls
-                              if stage == 'agent2-spec'], ['solve', 'main'])
+            self.assertIn('_carina_output_trace', (run / 'agent2/verification.rs').read_text())
+            audit = read_json(run / '.debug/output_trace.json')
+            self.assertIn('original output', audit['print_sites'][0]['original'])
+            self.assertEqual((run / '.debug/program.rs').read_text(), sample.code)
+            self.assertEqual([payload['target']['name'] for stage, payload in client.calls
+                              if stage == 'agent2-spec-round2'], ['solve', 'main'])
 
     @unittest.skipUnless(discover_verus(), 'Verus is not installed')
     def test_model_nonlinear_attribute_proves_original_bounded_multiplication(self):
@@ -173,8 +217,12 @@ class FunctionScopeTests(unittest.TestCase):
             result = run_pipeline(sample, run, client)
             self.assertEqual(result['verification']['status'], 'proved',
                              (run / 'agent2/verification.log').read_text())
-            self.assertEqual(read_json(run / 'agent2/spec.json')['functions'],
-                             [{'name': 'solve', **generated}])
+            bound = read_json(run / 'agent2/spec_round2.json')['functions'][0]
+            self.assertEqual({field: bound[field] for field in ('name', 'spec', 'contract', 'attributes')},
+                             {'name': 'solve', **generated})
+            self.assertEqual(bound['concept_mapping'],
+                             read_json(run / 'agent2/spec_round1.json')['concept_mapping'])
+            self.assertEqual(bound['unbound'], [])
             unit = (run / 'agent2/verification.rs').read_text()
             self.assertRegex(unit, r'#\[verifier::nonlinear\]\s+fn solve')
             self.assertIn(generated['contract'], unit)

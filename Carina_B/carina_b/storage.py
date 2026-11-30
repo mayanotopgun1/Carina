@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Optional
 
@@ -12,6 +13,24 @@ from .dataset import Sample, digest
 
 RUNS_ROOT = Path(__file__).resolve().parents[1] / 'runs'
 logger = logging.getLogger(__name__)
+_RUN_DIR_RE = re.compile(r'^(?:(?:consistent|inconsistent|unknown)_)?(?:case[1-5][a-c]?_)?run(\d+)$')
+
+_CATEGORY_PREFIX = {
+    'case_1_proved_consistent': 'case1',
+    'case_2_proved_counterexample': 'case2',
+    'case_3a_refined_counterexample': 'case3a',
+    'case_3b_refined_consistent': 'case3b',
+    'case_3c_refined_unknown': 'case3c',
+    'case_4_unproved_counterexample': 'case4',
+    'case_5a_unproved_no_counterexample': 'case5a',
+    'case_5b_unproved_untested': 'case5b',
+}
+
+
+def run_number(name: str) -> Optional[int]:
+    """Extract the numeric run index from `runN` or `caseX_runN`."""
+    match = _RUN_DIR_RE.fullmatch(name)
+    return int(match.group(1)) if match else None
 
 
 def read_json(path: Path) -> Any:
@@ -28,12 +47,18 @@ def write_json(path: Path, value: Any) -> None:
 def allocate_run(root: Optional[Path] = None) -> Path:
     root = Path(root or RUNS_ROOT)
     root.mkdir(parents=True, exist_ok=True)
-    numbers = [int(p.name[3:]) for p in root.iterdir()
-               if p.is_dir() and p.name.startswith('run') and p.name[3:].isdigit()]
+    numbers = []
+    for p in root.iterdir():
+        if p.is_dir():
+            num = run_number(p.name)
+            if num is not None:
+                numbers.append(num)
     reserved = root / '.run_numbers'
     if reserved.is_dir():
-        numbers.extend(int(p.name[3:]) for p in reserved.iterdir()
-                       if p.name.startswith('run') and p.name[3:].isdigit())
+        for p in reserved.iterdir():
+            num = run_number(p.name)
+            if num is not None:
+                numbers.append(num)
     number = max(numbers, default=0) + 1
     while True:
         path = root / f'run{number}'
@@ -48,8 +73,41 @@ def preserve_run_number(run: Path) -> None:
     """Keep a moved run's number until the ordinary runs cleanup resets it."""
     run = Path(run).resolve()
     root = Path(RUNS_ROOT).resolve()
-    if run.parent == root and run.name.startswith('run') and run.name[3:].isdigit():
-        (root / '.run_numbers' / run.name).mkdir(parents=True, exist_ok=True)
+    num = run_number(run.name)
+    if run.parent == root and num is not None:
+        (root / '.run_numbers' / f'run{num}').mkdir(parents=True, exist_ok=True)
+
+
+def rename_run_with_verdict(run: Path, final_verdict: Optional[Dict[str, Any]],
+                            root: Optional[Path] = None) -> Path:
+    """Rename a completed `analyze` run `runN` to `(consistent|inconsistent|unknown)_caseX_runN`."""
+    run = Path(run).resolve()
+    runs_root = Path(root or RUNS_ROOT).resolve()
+    num = run_number(run.name)
+    if run.parent != runs_root or num is None or not isinstance(final_verdict, dict):
+        return run
+    case_prefix = _CATEGORY_PREFIX.get(str(final_verdict.get('category', '')))
+    if not case_prefix:
+        return run
+    verdict = final_verdict.get('verdict')
+    if verdict in ('consistent', 'inconsistent', 'unknown'):
+        target_name = f'{verdict}_{case_prefix}_run{num}'
+    else:
+        target_name = f'{case_prefix}_run{num}'
+    target = runs_root / target_name
+    if target == run or target.exists():
+        return run
+    run.rename(target)
+    result_path = target / 'result.json'
+    if result_path.is_file():
+        try:
+            stored = read_json(result_path)
+            if isinstance(stored, dict):
+                stored['run'] = str(target)
+                write_json(result_path, stored)
+        except (OSError, ValueError, TypeError):
+            pass
+    return target
 
 
 def initialize_run(path: Path, sample: Sample) -> None:
@@ -70,17 +128,18 @@ def find_run(sample: Sample, root: Optional[Path] = None) -> Optional[Path]:
         return None
     choices = []
     for path in root.iterdir():
-        if not path.is_dir() or not path.name.startswith('run') or not path.name[3:].isdigit():
+        num = run_number(path.name) if path.is_dir() else None
+        if num is None:
             continue
         state = path / '.debug/state.json'
         if state.is_file():
             try:
                 stored = read_json(state)
                 if isinstance(stored, dict) and stored.get('identity') == sample.identity:
-                    choices.append(path)
+                    choices.append((num, path))
             except (OSError, ValueError, TypeError):
                 continue
-    return max(choices, key=lambda p: int(p.name[3:])) if choices else None
+    return max(choices, key=lambda item: item[0])[1] if choices else None
 
 
 def checkpoint(run: Path, artifact: Path, inputs: Any, operation: Callable[[], Any],

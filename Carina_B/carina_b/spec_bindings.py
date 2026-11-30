@@ -1,0 +1,375 @@
+"""Bind requirement-only specification templates without rewriting their goals.
+
+Round1 owns the mathematical definitions and verification text. Round2 supplies
+expressions and registered proof locations only. Rendering below changes the
+explicit ``{{symbol}}`` slots, never the surrounding formula or helper source.
+"""
+from __future__ import annotations
+
+import copy
+import re
+from typing import Any, Dict, Mapping, Set
+
+from .contract_goals import assemble_contract, contract_goals
+from .inventory import SourceError, mask_source, spec_namespace
+from .proof_annotations import apply_annotations, strip_annotations, validate_annotations
+from .verifier import _reject_trusted, validate_function_attributes
+
+
+_SYMBOL = r'[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)?'
+_SLOT = re.compile(r'\{\{\s*(' + _SYMBOL + r')\s*\}\}')
+_PAIRS = {'(': ')', '[': ']', '{': '}'}
+_LOOP_CLAUSE = re.compile(r'(?:invariant_except_break|invariant|decreases)\b')
+
+
+def _slots(text: str) -> list:
+    """Return actual template slots, leaving comments and string literals alone."""
+    clean = mask_source(text)
+    expected = []
+    for char in clean:
+        if char in _PAIRS:
+            expected.append(_PAIRS[char])
+        elif char in ')]}':
+            if not expected or expected.pop() != char:
+                raise ValueError('抽象规约包含不完整的分隔符')
+    if expected:
+        raise ValueError('抽象规约包含不完整的分隔符')
+    # Double closing/opening braces also occur in ordinary nested Verus
+    # expressions. Only the explicit identifier-shaped pattern is a slot.
+    return list(_SLOT.finditer(clean))
+
+
+def _all_slots(value: Mapping[str, Any]) -> Set[str]:
+    texts = [value['contract']]
+    texts.extend(item['text'] for item in value.get('annotations', []))
+    return {match.group(1) for text in texts for match in _slots(text)}
+
+
+def validate_abstract_spec(value: Mapping[str, Any]) -> None:
+    """Validate the complete, source-independent Round1 hand-off."""
+    required = {'spec', 'contract', 'concept_mapping'}
+    optional = {'annotations', 'attributes'}
+    if (not isinstance(value, Mapping) or not required <= set(value)
+            or set(value) - required - optional):
+        raise ValueError('Round1 需要 spec、contract、concept_mapping，可另含 annotations、attributes')
+    if not isinstance(value['spec'], str) or not isinstance(value['contract'], str):
+        raise ValueError('Round1 spec 和 contract 必须是文本')
+    if re.search(r'(?<![\w#])fn\s+(?:r#)?[A-Za-z_]\w*\s*(?:<|\()', mask_source(value['contract'])):
+        raise ValueError('contract 仅填写 requires/ensures 等合约条款，不要包含 fn 函数签名')
+    if _slots(value['spec']):
+        raise ValueError('数学定义使用自身形参，占位符仅用于合约和证明注解')
+    _reject_trusted(value['spec'])
+    _reject_trusted(value['contract'])
+    mapping = value['concept_mapping']
+    if not isinstance(mapping, list):
+        raise ValueError('concept_mapping 必须是数组')
+    declared = set()
+    for item in mapping:
+        if not isinstance(item, Mapping) or set(item) != {'concept', 'spec_symbols'}:
+            raise ValueError('concept_mapping 每项包含 concept 和 spec_symbols')
+        if not isinstance(item['concept'], str) or not item['concept'].strip():
+            raise ValueError('concept 必须说明抽象符号的含义')
+        symbols = item['spec_symbols']
+        if not isinstance(symbols, list) or not symbols:
+            raise ValueError('spec_symbols 必须是非空符号数组')
+        for symbol in symbols:
+            if not isinstance(symbol, str) or not re.fullmatch(_SYMBOL, symbol):
+                raise ValueError('spec_symbols 使用抽象标识符或数学函数名.形参名')
+            if symbol == 'spec':
+                raise ValueError('spec 是数学定义模块的保留占位符')
+            declared.add(symbol)
+    annotations = value.get('annotations', [])
+    if not isinstance(annotations, list):
+        raise ValueError('annotations 必须是数组')
+    abstract_annotations, abstract_sites = [], []
+    for index, item in enumerate(annotations):
+        if (not isinstance(item, Mapping)
+                or set(item) != {'kind', 'text', 'description'}
+                or item['kind'] not in {'proof', 'invariant'}
+                or not isinstance(item['text'], str) or not item['text'].strip()
+                or not isinstance(item['description'], str) or not item['description'].strip()):
+            raise ValueError('抽象注解包含 kind、text、description，kind 为 proof 或 invariant')
+        identifier = 'abstract.annotation' + str(index)
+        abstract_sites.append({'id': identifier, 'kind': item['kind']})
+        text = _render(item['text'], {}, '_carina_abstract_spec', abstract=True)
+        abstract_annotations.append({'site': identifier, 'kind': item['kind'], 'text': text})
+    validate_annotations({'reason': 'Validate the frozen abstract proof templates.',
+                          'annotations': abstract_annotations}, abstract_sites)
+    validate_function_attributes(value.get('attributes', []))
+    missing = _all_slots(value) - declared - {'spec'}
+    if missing:
+        raise ValueError('未说明含义的抽象符号：' + ', '.join(sorted(missing)))
+
+
+def required_symbols(first: Mapping[str, Any]) -> Set[str]:
+    """Symbols Round2 must bind; the module slot is supplied locally."""
+    validate_abstract_spec(first)
+    return _all_slots(first) - {'spec'}
+
+
+def specification_goals(first: Mapping[str, Any]) -> list:
+    """List the fixed targets Round2 may map or classify outside its scope."""
+    validate_abstract_spec(first)
+    goals = [dict(item) for item in contract_goals(first['contract'])]
+    goals.extend({'id': 'annotation:' + str(index), 'kind': item['kind'],
+                  'text': item['text'], 'description': item['description']}
+                 for index, item in enumerate(first.get('annotations', [])))
+    return goals
+
+
+def _validate_expression(expression: str) -> None:
+    if not isinstance(expression, str) or not expression.strip():
+        raise ValueError('绑定表达式必须是非空文本；无法对应时填写 null')
+    _reject_trusted(expression)
+    clean = mask_source(expression)
+    if '{{' in clean or '}}' in clean:
+        raise ValueError('绑定表达式应是实际代码对象，不含抽象占位符')
+    if ';' in clean or re.search(
+            r'\b(?:let|fn|mod|use|impl|struct|enum|trait|const|static|extern|exec|unsafe|'
+            r'if|else|match|for|while|loop|return|break|continue|proof|assert|'
+            r'requires|ensures|recommends|invariant|decreases|cfg|cfg_attr)\b', clean):
+        raise SourceError('变量对应只接受表达式，不接受语句、控制流或规约条款')
+    if re.search(r'\b[A-Za-z_]\w*\s*!\s*[({\[]', clean):
+        raise SourceError('变量对应不能插入宏展开')
+    if re.search(r'(?<![<>=!])(?:[+*/%&|^-])?=(?!=|>)', clean):
+        raise SourceError('变量对应不能修改执行变量')
+    expected = []
+    for char in clean:
+        if char in _PAIRS:
+            expected.append(_PAIRS[char])
+        elif char in ')]}':
+            if not expected or expected.pop() != char:
+                raise SourceError('绑定表达式的分隔符不完整')
+    if expected:
+        raise SourceError('绑定表达式的分隔符不完整')
+
+
+def validate_binding_response(value: Mapping[str, Any], first: Mapping[str, Any],
+                              sites: list) -> None:
+    """Round2 can fill symbols and select sites, not return replacement goals."""
+    symbols = required_symbols(first)
+    required = {'bindings', 'locations'}
+    if (not isinstance(value, Mapping) or not required <= set(value)
+            or set(value) - required - {'excluded'}):
+        raise ValueError('Round2 仅返回 bindings、locations 和可选的 excluded')
+    if not isinstance(value['bindings'], list) or not isinstance(value['locations'], list):
+        raise ValueError('bindings 和 locations 必须是数组')
+    if not isinstance(sites, list):
+        raise ValueError('sites 必须是本地定位点数组')
+    known_sites = {}
+    for site in sites:
+        if (not isinstance(site, Mapping) or not isinstance(site.get('id'), str)
+                or site.get('kind') not in {'proof', 'invariant'} or site['id'] in known_sites):
+            raise ValueError('本地定位点需要唯一 id 和注解 kind')
+        known_sites[site['id']] = site['kind']
+    seen = set()
+    for item in value['bindings']:
+        if not isinstance(item, Mapping) or set(item) != {'symbol', 'expression'}:
+            raise ValueError('bindings 每项包含 symbol 和 expression')
+        symbol = item['symbol']
+        if not isinstance(symbol, str) or symbol not in symbols or symbol in seen:
+            raise ValueError('未知或重复的绑定符号：' + str(symbol))
+        seen.add(symbol)
+        if item['expression'] is not None:
+            _validate_expression(item['expression'])
+    if seen != symbols:
+        raise ValueError('尚未返回符号对应：' + ', '.join(sorted(symbols - seen)))
+    annotations = first.get('annotations', [])
+    seen_locations = set()
+    for item in value['locations']:
+        if not isinstance(item, Mapping) or set(item) != {'annotation', 'site'}:
+            raise ValueError('locations 每项包含 annotation 和 site')
+        index, site = item['annotation'], item['site']
+        if type(index) is not int or not 0 <= index < len(annotations) or index in seen_locations:
+            raise ValueError('未知或重复的抽象注解序号：' + str(index))
+        seen_locations.add(index)
+        if site is not None and (not isinstance(site, str) or site not in known_sites
+                                 or known_sites[site] != annotations[index]['kind']):
+            raise ValueError('注解位置需要对应同类的本地定位点：' + str(site))
+    if seen_locations != set(range(len(annotations))):
+        raise ValueError('每个抽象注解都需要位置对应；无法定位时 site 填 null')
+    excluded = value.get('excluded', [])
+    if not isinstance(excluded, list):
+        raise ValueError('excluded 必须是数组')
+    known_goals = {item['id'] for item in specification_goals(first)}
+    seen_excluded = set()
+    for item in excluded:
+        if (not isinstance(item, Mapping) or set(item) != {'target', 'reason'}
+                or not isinstance(item['target'], str)
+                or item['target'] not in known_goals or item['target'] in seen_excluded
+                or not isinstance(item['reason'], str) or not item['reason'].strip()):
+            raise ValueError('excluded 每项需要唯一的验证目标 target 和具体的范围排除原因 reason')
+        seen_excluded.add(item['target'])
+
+
+def _render(text: str, bindings: Mapping[str, Any], namespace: str,
+            abstract: bool = False) -> str:
+    changes = []
+    for match in _slots(text):
+        symbol = match.group(1)
+        end = match.end()
+        if symbol == 'spec':
+            replacement = namespace
+        elif abstract:
+            replacement = '(abstract_' + symbol.replace('.', '_') + ')'
+        else:
+            expression = bindings[symbol].strip()
+            inner = expression
+            while inner.startswith('(') and inner.endswith(')'):
+                inner = inner[1:-1].strip()
+            if text[end:end + 1] == '@' and inner.endswith('@'):
+                end += 1
+            replacement = (expression if re.fullmatch(r'(?:r#)?[A-Za-z_]\w*', expression)
+                           else '(' + expression + ')')
+        changes.append((match.start(), end, replacement))
+    for start, end, replacement in reversed(changes):
+        text = text[:start] + replacement + text[end:]
+    return text
+
+
+def _missing(text: str, bindings: Mapping[str, Any]) -> list:
+    return sorted({match.group(1) for match in _slots(text)
+                   if match.group(1) != 'spec' and bindings[match.group(1)] is None})
+
+
+def _merge_loop_annotations(texts: list) -> str:
+    """Combine loop clauses structurally, leaving all condition text intact.
+
+    The model selects locations, so several frozen templates may land at the
+    same loop. Repeating an ``invariant`` keyword is not a second condition in
+    Verus. Group only top-level clauses, retaining condition order within each
+    clause and ignoring apparent keywords in grouped expressions or comments.
+    """
+    clauses = {}
+    for text in texts:
+        clean = mask_source(text)
+        starts = []
+        expected = []
+        position = 0
+        while position < len(clean):
+            char = clean[position]
+            if not expected:
+                match = _LOOP_CLAUSE.match(clean, position)
+                prefix = clean[:position].rstrip()
+                if match and (not prefix or prefix.endswith(',')):
+                    starts.append((position, match.end(), match.group()))
+                    position = match.end()
+                    continue
+            if char in _PAIRS:
+                expected.append(_PAIRS[char])
+            elif char in ')]}':
+                if not expected or expected.pop() != char:
+                    raise SourceError('循环注解的分隔符不完整')
+            position += 1
+        if expected or not starts:
+            raise SourceError('循环注解需要 invariant 或 decreases 条款')
+        for index, (_start, body_start, keyword) in enumerate(starts):
+            body_end = starts[index + 1][0] if index + 1 < len(starts) else len(text)
+            body = text[body_start:body_end].strip()
+            body_clean = mask_source(body).rstrip()
+            if not body_clean:
+                raise SourceError('循环注解条款需要保留具体条件')
+            # Insert a missing final separator before trailing comments, rather
+            # than letting a line comment swallow the separator or next goal.
+            last = len(body_clean) - 1
+            if body_clean[last] != ',':
+                body = body[:last + 1] + ',' + body[last + 1:]
+            clauses.setdefault(keyword, []).append(body)
+    return '\n'.join(keyword + '\n' + '\n'.join(bodies) for keyword, bodies in clauses.items())
+
+
+def bind_specification(first: Mapping[str, Any], response: Mapping[str, Any],
+                       name: str, sites: list) -> Dict[str, Any]:
+    """Render only declared slots, retaining every unresolved verification goal."""
+    validate_binding_response(response, first, sites)
+    if not isinstance(name, str) or not re.fullmatch(r'(?:r#)?[A-Za-z_]\w*', name):
+        raise ValueError('目标函数名称必须是 Rust 标识符')
+    bindings = {item['symbol']: item['expression'] for item in response['bindings']}
+    namespace = spec_namespace(name)
+    exclusions = {item['target']: item['reason'] for item in response.get('excluded', [])}
+    unbound, excluded, goals, bound_contract = [], [], [], []
+    contract_parts = contract_goals(first['contract'])
+    for item in contract_parts:
+        identifier, kind, template = item['id'], item['kind'], item['text']
+        record = {'target': identifier, 'kind': kind, 'template': template}
+        if identifier in exclusions:
+            omission = {**record, 'reason': exclusions[identifier]}
+            excluded.append(omission)
+            goals.append({**omission, 'status': 'outside_scope'})
+            continue
+        missing = _missing(template, bindings)
+        if missing:
+            pending = {**record, 'symbols': missing}
+            unbound.append(pending)
+            goals.append({**pending, 'status': 'unbound'})
+        else:
+            goals.append({**record, 'status': 'bound'})
+            bound_contract.append({**item, 'text': _render(template, bindings, namespace)})
+    # Keep unchanged templates byte-for-byte when all targets are applicable
+    # and bound. Partial scope needs only a structural regrouping of clauses.
+    if len(bound_contract) == len(contract_parts):
+        contract = _render(first['contract'], bindings, namespace)
+    else:
+        contract = assemble_contract(bound_contract)
+    selected = {item['annotation']: item['site'] for item in response['locations']}
+    concrete = []
+    for index, item in enumerate(first.get('annotations', [])):
+        identifier = 'annotation:' + str(index)
+        record = {'target': identifier, 'kind': item['kind'], 'template': item['text'],
+                  'annotation': index, 'description': item['description']}
+        if identifier in exclusions:
+            omission = {**record, 'reason': exclusions[identifier]}
+            excluded.append(omission)
+            goals.append({**omission, 'status': 'outside_scope'})
+            continue
+        missing = _missing(item['text'], bindings)
+        site = selected[index]
+        if missing or site is None:
+            pending = {**record, 'site': site, 'symbols': missing}
+            unbound.append(pending)
+            goals.append({**pending, 'status': 'unbound'})
+        else:
+            goals.append({**record, 'site': site, 'status': 'bound'})
+            concrete.append({'site': site, 'kind': item['kind'],
+                             'text': _render(item['text'], bindings, namespace)})
+    # Multiple abstract proof obligations may intentionally share one insertion
+    # point. Concatenating immutable texts retains all of them in source order.
+    combined = {}
+    for item in concrete:
+        if item['site'] in combined:
+            combined[item['site']]['texts'].append(item['text'])
+        else:
+            combined[item['site']] = {**item, 'texts': [item['text']]}
+    concrete = []
+    for item in combined.values():
+        texts = item.pop('texts')
+        item['text'] = (_merge_loop_annotations(texts) if item['kind'] == 'invariant' and len(texts) > 1
+                        else '\n'.join(texts))
+        concrete.append(item)
+    validate_annotations({'reason': 'Validate locally substituted proof templates.',
+                          'annotations': concrete}, sites)
+    return {'name': name, 'spec': first['spec'], 'contract': contract,
+            'attributes': copy.deepcopy(first.get('attributes', [])),
+            'concept_mapping': copy.deepcopy(first['concept_mapping']),
+            'binding': copy.deepcopy(dict(response)), 'annotations': concrete,
+            'goals': goals, 'excluded': excluded, 'unbound': unbound}
+
+
+def apply_initial_annotations(unit: str, specification: Mapping[str, Any]) -> str:
+    """Insert the rendered Round1 goals, preserving every non-proof source byte."""
+    groups = specification.get('functions')
+    if not isinstance(groups, list):
+        raise ValueError('初始证明注解需要 functions 数组')
+    annotations, functions = [], []
+    for group in groups:
+        if not isinstance(group, Mapping) or not isinstance(group.get('name'), str):
+            raise ValueError('初始证明注解需要对应函数名')
+        functions.append(group['name'])
+        annotations.extend(copy.deepcopy(group.get('annotations', [])))
+    if not annotations:
+        return unit
+    rendered = apply_annotations(unit, {'reason': 'Insert requirement-derived initial proof goals.',
+                                        'annotations': annotations}, functions)
+    if strip_annotations(rendered) != strip_annotations(unit):
+        raise SourceError('初始证明插入改变了实现或函数合约')
+    return rendered

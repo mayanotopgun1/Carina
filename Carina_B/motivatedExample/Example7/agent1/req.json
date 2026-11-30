@@ -1,0 +1,6 @@
+{
+  "sample_id": "s718255614",
+  "requirement": "1. 【输入格式】输入包含一个整数 L。\n2. 【输入范围】L 满足 1 ≤ L ≤ 1000。\n3. 【对象定义】长方体的三条边长均为正实数，且三边之和等于 L。\n4. 【优化目标】求所有满足三边之和为 L 的长方体体积的最大值。\n5. 【计算规则】该最大体积为 (L/3)^3，在三边相等时取得。\n6. 【输出格式】输出该最大体积，作为实数结果。\n7. 【精度要求】输出答案的绝对误差或相对误差不超过 10^{-6}。",
+  "original_requirement": "Score : 300 points\n\nProblem Statement\n\nGiven is a positive integer L. Find the maximum possible volume of a rectangular cuboid whose sum of the dimensions (not necessarily integers) is L.\n\nConstraints\n\n- 1 ≤ L ≤ 1000\n\n- L is an integer.\n\nInput\n\nInput is given from Standard Input in the following format:\n\nL\n\nOutput\n\nPrint the maximum possible volume of a rectangular cuboid whose sum of the dimensions (not necessarily integers) is L. Your output is considered correct if its absolute or relative error from our answer is at most 10^{-6}.\n\nSample Input 1\n\n3\n\nSample Output 1\n\n1.000000000000\n\nFor example, a rectangular cuboid whose dimensions are 0.8, 1, and 1.2 has a volume of 0.96.\n\nOn the other hand, if the dimensions are 1, 1, and 1, the volume of the rectangular cuboid is 1, which is greater.\n\nSample Input 2\n\n999\n\nSample Output 2\n\n36926037.000000000000",
+  "correctness": false
+}

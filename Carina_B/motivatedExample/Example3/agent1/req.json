@@ -1,0 +1,6 @@
+{
+  "sample_id": "s490361277",
+  "requirement": "1. 输入包含两个整数 N 和 K，分别表示饼干总数和用户数。\n2. 输入满足 1 ≤ N ≤ 100 且 1 ≤ K ≤ 100，且 N、K 均为整数。\n3. 必须将全部 N 块饼干分配给 K 个用户。\n4. 每个用户获得的饼干数必须为非负整数。\n5. 在所有可能的分配方案中，求最大用户所得饼干数与最小用户所得饼干数之差的绝对值的最小可能值。\n6. 输出该最小可能差值，作为唯一整数结果。",
+  "original_requirement": "Score : 100 points\n\nProblem Statement\n\nTakahashi has decided to distribute N AtCoder Crackers to K users of as evenly as possible. When all the crackers are distributed, find the minimum possible (absolute) difference between the largest number of crackers received by a user and the smallest number received by a user.\n\nConstraints\n\n- 1 \\leq N,K \\leq 100\n\n- All values in input are integers.\n\nInput\n\nInput is given from Standard Input in the following format:\n\nN K\n\nOutput\n\nPrint the minimum possible (absolute) difference between the largest number of crackers received by a user and the smallest number received by a user.\n\nSample Input 1\n\n7 3\n\nSample Output 1\n\n1\n\nWhen the users receive two, two and three crackers, respectively, the (absolute) difference between the largest number of crackers received by a user and the smallest number received by a user, is 1.\n\nSample Input 2\n\n100 10\n\nSample Output 2\n\n0\n\nThe crackers can be distributed evenly.\n\nSample Input 3\n\n1 1\n\nSample Output 3\n\n0",
+  "correctness": false
+}

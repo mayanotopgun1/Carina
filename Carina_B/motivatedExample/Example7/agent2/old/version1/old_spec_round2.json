@@ -1,0 +1,145 @@
+{
+  "functions": [
+    {
+      "name": "solve",
+      "spec": "pub open spec fn abs_real(x: real) -> real {\n    if x >= 0.0 { x } else { -x }\n}\n\npub open spec fn volume(a: real, b: real, c: real) -> real {\n    a * b * c\n}\n\npub open spec fn valid_sides(a: real, b: real, c: real, l: int) -> bool {\n    a > 0.0 && b > 0.0 && c > 0.0 && a + b + c == l as real\n}\n\npub open spec fn max_volume(l: int) -> real {\n    (l as real / 3.0) * (l as real / 3.0) * (l as real / 3.0)\n}",
+      "contract": "ensures\nresult == _carina_spec_solve::max_volume(l),\n_carina_spec_solve::abs_real(result - _carina_spec_solve::max_volume(l)) <= 1.0 / 1000000.0,",
+      "attributes": [],
+      "concept_mapping": [
+        {
+          "concept": "输入的整数 L",
+          "spec_symbols": [
+            "l"
+          ]
+        },
+        {
+          "concept": "程序输出的最大体积实数结果",
+          "spec_symbols": [
+            "result"
+          ]
+        }
+      ],
+      "binding": {
+        "bindings": [
+          {
+            "symbol": "l",
+            "expression": "l"
+          },
+          {
+            "symbol": "result",
+            "expression": "result"
+          }
+        ],
+        "locations": [
+          {
+            "annotation": 0,
+            "site": "solve.entry"
+          },
+          {
+            "annotation": 1,
+            "site": "solve.stmt1"
+          }
+        ],
+        "excluded": [
+          {
+            "target": "contract.requires.0",
+            "reason": "该条件为 solve 的前置条件，由调用方保证输入范围，不属于 solve 函数体内需要证明的验证条件。"
+          }
+        ]
+      },
+      "annotations": [
+        {
+          "site": "solve.entry",
+          "kind": "proof",
+          "text": "assert(_carina_spec_solve::valid_sides((l as real) / 3.0, (l as real) / 3.0, (l as real) / 3.0, l));"
+        },
+        {
+          "site": "solve.stmt1",
+          "kind": "proof",
+          "text": "assert(_carina_spec_solve::volume((l as real) / 3.0, (l as real) / 3.0, (l as real) / 3.0) == _carina_spec_solve::max_volume(l));"
+        }
+      ],
+      "goals": [
+        {
+          "target": "contract.requires.0",
+          "kind": "requires",
+          "template": "1 <= {{l}} && {{l}} <= 1000",
+          "reason": "该条件为 solve 的前置条件，由调用方保证输入范围，不属于 solve 函数体内需要证明的验证条件。",
+          "status": "outside_scope"
+        },
+        {
+          "target": "contract.ensures.0",
+          "kind": "ensures",
+          "template": "{{result}} == {{spec}}::max_volume({{l}})",
+          "status": "bound"
+        },
+        {
+          "target": "contract.ensures.1",
+          "kind": "ensures",
+          "template": "{{spec}}::abs_real({{result}} - {{spec}}::max_volume({{l}})) <= 1.0 / 1000000.0",
+          "status": "bound"
+        },
+        {
+          "target": "annotation:0",
+          "kind": "proof",
+          "template": "assert({{spec}}::valid_sides(({{l}} as real) / 3.0, ({{l}} as real) / 3.0, ({{l}} as real) / 3.0, {{l}}));",
+          "annotation": 0,
+          "description": "验证三条边长均为正实数且三边之和等于 L。",
+          "site": "solve.entry",
+          "status": "bound"
+        },
+        {
+          "target": "annotation:1",
+          "kind": "proof",
+          "template": "assert({{spec}}::volume(({{l}} as real) / 3.0, ({{l}} as real) / 3.0, ({{l}} as real) / 3.0) == {{spec}}::max_volume({{l}}));",
+          "annotation": 1,
+          "description": "验证三边相等时取得的体积正是最大体积 (L/3)^3。",
+          "site": "solve.stmt1",
+          "status": "bound"
+        }
+      ],
+      "excluded": [
+        {
+          "target": "contract.requires.0",
+          "kind": "requires",
+          "template": "1 <= {{l}} && {{l}} <= 1000",
+          "reason": "该条件为 solve 的前置条件，由调用方保证输入范围，不属于 solve 函数体内需要证明的验证条件。"
+        }
+      ],
+      "unbound": []
+    }
+  ],
+  "binding_coverage": {
+    "complete": true,
+    "all_goals_covered": false,
+    "scope": "selected_function_goals",
+    "bound": {
+      "contract.requires.0": [],
+      "contract.ensures.0": [
+        "solve"
+      ],
+      "contract.ensures.1": [
+        "solve"
+      ],
+      "annotation:0": [
+        "solve"
+      ],
+      "annotation:1": [
+        "solve"
+      ]
+    },
+    "unbound": [],
+    "outside_scope": [
+      "contract.requires.0"
+    ],
+    "excluded": [
+      {
+        "target": "contract.requires.0",
+        "function": "solve",
+        "reason": "该条件为 solve 的前置条件，由调用方保证输入范围，不属于 solve 函数体内需要证明的验证条件。",
+        "template": "1 <= {{l}} && {{l}} <= 1000"
+      }
+    ],
+    "reason": ""
+  }
+}
