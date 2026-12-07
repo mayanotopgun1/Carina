@@ -330,6 +330,50 @@ class DMXBackendTests(unittest.TestCase):
             self.assertEqual(body["max_tokens"], 32768)
         self.assertEqual(self.traces()[-1]["attempt"], 2)
 
+    def test_stage_models_routes_selected_stages_to_generic_dmx_without_thinking_fields(self):
+        cfg = RunConfig(
+            backend="dmx-deepseek",
+            deepseek_model="deepseek-flash",
+            thinking="disabled",
+            stage_thinking=False,
+            max_tokens=8192,
+            stage_models=(
+                ("agent2", "claude-sonnet-4-6"),
+                ("agent3", "claude-sonnet-4-6"),
+                ("agent3-syntax-fix", "gpt-4.1-mini"),
+                ("agent7", "claude-sonnet-4-6"),
+            ),
+        )
+        with config_scope(cfg):
+            client = self.client()
+            self.opening.side_effect = [
+                response("req"),
+                response("spec"),
+                response("syntax"),
+                response("ex1"),
+                response("refine"),
+            ]
+            self.assertEqual(client.complete_json("agent1-req-round1", "f", "s", {"q": 1}, schema=SCHEMA), {"answer": "req"})
+            self.assertEqual(client.complete_json("agent2-spec-round2", "f", "s", {"q": 2}, schema=SCHEMA), {"answer": "spec"})
+            self.assertEqual(client.complete_json("agent3-syntax-fix", "f", "s", {"q": 3}, schema=SCHEMA), {"answer": "syntax"})
+            self.assertEqual(client.complete_json("agent3-repair-EX1", "f", "s", {"q": 4}, schema=SCHEMA), {"answer": "ex1"})
+            self.assertEqual(client.complete_json("agent7-tighten", "f", "s", {"q": 5}, schema=SCHEMA), {"answer": "refine"})
+
+        bodies = [json.loads(call.args[0].data) for call in self.opening.call_args_list]
+        self.assertEqual([b["model"] for b in bodies], [
+            DMX_REQUEST_MODEL, "claude-sonnet-4-6", "gpt-4.1-mini", "claude-sonnet-4-6", "claude-sonnet-4-6",
+        ])
+        # DeepSeek stage has thinking disabled explicitly
+        self.assertEqual(bodies[0]["thinking"], {"type": "disabled"})
+        self.assertIs(bodies[0]["enable_thinking"], False)
+        # Generic DMX stages (Claude / GPT) must not send DeepSeek-only thinking fields
+        for body in bodies[1:]:
+            self.assertNotIn("thinking", body)
+            self.assertNotIn("enable_thinking", body)
+            self.assertNotIn("reasoning_effort", body)
+            self.assertEqual(body["max_tokens"], 8192)
+            self.assertEqual(body["response_format"], {"type": "json_object"})
+
 
 if __name__ == "__main__":
     unittest.main()

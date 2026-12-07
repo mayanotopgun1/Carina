@@ -57,6 +57,43 @@ def _initial_spec_path(out: Path) -> Path:
     raise ValueError('缺少初始规约文件，请先运行 agent2')
 
 
+def _initial_round1_path(out: Path) -> Optional[Path]:
+    for relative in ('.debug/spec_sync/generated_spec_round1.json', 'agent2/spec_round1.json'):
+        path = out / relative
+        if path.is_file():
+            return path
+    return None
+
+
+def round1_spec_view(value: Any) -> Dict[str, Any]:
+    """Project the original abstract specification onto its audit fields."""
+    if not isinstance(value, Mapping) or not all(isinstance(value.get(key), str)
+                                                for key in ('spec', 'contract')):
+        return {}
+    view = {key: value[key] for key in ('spec', 'contract')}
+    for field, keys in (('concept_mapping', ('concept', 'spec_symbols')),
+                        ('annotations', ('kind', 'text', 'description'))):
+        entries = value.get(field)
+        if isinstance(entries, list):
+            view[field] = [{key: entry[key] for key in keys if key in entry}
+                           for entry in entries if isinstance(entry, Mapping)]
+    return view
+
+
+def baseline_evidence(out: Path, req_data: Mapping[str, Any]) -> Dict[str, Any]:
+    """Keep the original prompt and pre-binding contract beside the Round2 baseline."""
+    evidence: Dict[str, Any] = {}
+    original = req_data.get('original_requirement')
+    if isinstance(original, str) and original.strip():
+        evidence['original_requirement'] = original.strip()
+    round1_path = _initial_round1_path(out)
+    if round1_path is not None:
+        view = round1_spec_view(read_json(round1_path))
+        if view:
+            evidence['round1_spec'] = view
+    return evidence
+
+
 def _resolve_final_spec_path(out: Path, translated: Mapping[str, Any],
                              explicit: Optional[Path]) -> Path:
     if explicit is not None:
@@ -98,13 +135,15 @@ def drift_input(out: Path, code: str,
     if not final_path.is_file():
         raise ValueError('最终规约文件不存在：' + str(final_path))
 
-    initial_view = translation_input(initial_path, code, out)
-    final_view = translation_input(final_path, code, out)
+    initial_view = translation_input(initial_path, code, out, include_goal_evidence=True)
+    final_view = translation_input(final_path, code, out, include_goal_evidence=True)
+    evidence = baseline_evidence(out, req_data)
 
     materials = {
         'baseline': {
             'requirement': requirement.strip(),
             **initial_view,
+            **evidence,
         },
         'final': {
             'translated_requirement': translated_req.strip(),
@@ -117,6 +156,9 @@ def drift_input(out: Path, code: str,
         'final_spec': _relative(final_path, out),
         'translated_requirement': _relative(translated_path, out),
     }
+    round1_path = _initial_round1_path(out) if 'round1_spec' in evidence else None
+    if round1_path is not None:
+        sources['round1_spec'] = _relative(round1_path, out)
     return materials, sources
 
 
@@ -131,8 +173,11 @@ def render_drift_markdown(report: Mapping[str, Any]) -> str:
     ]
     sources = report.get('sources')
     if isinstance(sources, Mapping):
+        baseline = [sources.get('baseline_requirement', ''), sources.get('initial_spec', '')]
+        if sources.get('round1_spec'):
+            baseline.insert(1, sources['round1_spec'])
         lines.extend([
-            f"- **资料一（基线）**：`{sources.get('baseline_requirement', '')}` + `{sources.get('initial_spec', '')}`",
+            '- **资料一（基线）**：' + ' + '.join(f'`{path}`' for path in baseline),
             f"- **资料二（最终）**：`{sources.get('translated_requirement', '')}` + `{sources.get('final_spec', '')}`",
         ])
     differences = report.get('differences', [])

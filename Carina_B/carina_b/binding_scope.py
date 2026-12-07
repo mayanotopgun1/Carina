@@ -10,8 +10,8 @@ from __future__ import annotations
 import re
 from typing import Any, Mapping
 
-from .contract_goals import contract_goals
 from .inventory import SourceError, inspect_source, mask_source
+from .spec_bindings import revised_contract_goals
 from .spec_sync import _close
 
 
@@ -192,7 +192,7 @@ def validate_contract_binding_scope(response: Mapping[str, Any], first: Mapping[
     has_result = function['return_type'].strip() not in {'', '()', '!'}
     bindings = {item['symbol']: item['expression'] for item in response.get('bindings', [])}
     excluded = {item['target'] for item in response.get('excluded', [])}
-    for goal in contract_goals(first['contract']):
+    for goal in revised_contract_goals(first, response):
         if goal['id'] in excluded:
             continue
         for slot in _SLOT.finditer(mask_source(goal['text'])):
@@ -217,8 +217,8 @@ def validate_contract_binding_scope(response: Mapping[str, Any], first: Mapping[
                                  + ' 对应了函数体内局部变量 ' + ', '.join(illegal)
                                  + '；合约使用函数参数、全局对象及 ensures 中的命名返回值 result')
             if 'result' in references and 'result' not in boundary:
-                if kind == 'requires':
-                    raise ValueError('requires 中的占位符 ' + symbol
+                if kind in {'requires', 'decreases'}:
+                    raise ValueError(kind + ' 中的占位符 ' + symbol
                                      + ' 不能对应返回值 result；该值仅在函数返回后可用')
                 if not has_result:
                     raise ValueError('目标函数 ' + name + ' 没有可绑定的返回值 result')

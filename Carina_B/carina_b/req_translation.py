@@ -9,7 +9,7 @@ from .inventory import SourceError, inspect_source, spec_namespace
 from .storage import read_json
 
 
-def translation_input(path: Path, code: str, out: Path) -> Dict[str, Any]:
+def translation_input(path: Path, code: str, out: Path, *, include_goal_evidence: bool = False) -> Dict[str, Any]:
     if not path.is_file():
         raise ValueError('规约文件不存在，请先运行 agent2：' + str(path))
     specification = read_json(path)
@@ -17,8 +17,7 @@ def translation_input(path: Path, code: str, out: Path) -> Dict[str, Any]:
     if not isinstance(groups, list) or not groups:
         raise ValueError('规约文件需要非空的 functions 数组：' + str(path))
     # Output lifting changes a function's interface. Use its saved declaration
-    # when available; function bodies and proof annotations are never part of
-    # the returned payload.
+    # when available. Only the drift audit requests evidence for proof goals.
     lifted = out / '.debug/output_trace_source.rs'
     main_core = out / '.debug/main_core_source.rs'
     source_for_decls = (
@@ -34,7 +33,9 @@ def translation_input(path: Path, code: str, out: Path) -> Dict[str, Any]:
         name, definitions, contract = (group.get(key) for key in ('name', 'spec', 'contract'))
         if not isinstance(name, str) or not isinstance(definitions, str) or not isinstance(contract, str):
             raise ValueError('函数规约需要 name、spec 和 contract 字符串')
-        if not contract.strip():
+        saved_goals = group.get('goals') if include_goal_evidence else None
+        goals = [goal for goal in saved_goals if isinstance(goal, dict)] if isinstance(saved_goals, list) else []
+        if not contract.strip() and not goals:
             continue
         matches = [fn for fn in declarations if fn['name'] == name]
         if len(matches) != 1:
@@ -49,8 +50,14 @@ def translation_input(path: Path, code: str, out: Path) -> Dict[str, Any]:
                     'contract': contract}
         if 'concept_mapping' in group:
             function['concept_mapping'] = copy.deepcopy(group['concept_mapping'])
-        if 'binding' in group:
-            function['binding'] = copy.deepcopy(group['binding'])
+        if isinstance(group.get('binding'), dict):
+            function['binding'] = {key: copy.deepcopy(value) for key, value in group['binding'].items()
+                                   if key in {'bindings', 'locations', 'excluded'}}
+        if goals:
+            fields = ('target', 'kind', 'status', 'site', 'rewritten_template', 'reason')
+            function['goals'] = [{key: goal[key] for key in fields if key in goal} for goal in goals]
+            if any(goal.get('kind') in {'proof', 'invariant'} for goal in goals):
+                function['annotations'] = copy.deepcopy(group.get('annotations', []))
         functions.append(function)
     if not functions:
         raise ValueError('规约文件没有可回译的函数合约：' + str(path))

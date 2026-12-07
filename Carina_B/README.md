@@ -7,8 +7,8 @@
 
 - Req Round1 只读取题目描述，拆成按 `1.`、`2.`、`3.` 逐行编号的原子需求，每条表达一个独立要求。
 - `[agent1] round2_enabled = false` 时，Req Round1 完成后直接在本地组装 `agent1/req.json`，不请求函数分析或变量映射。Req Round2 的实现、提示词和 schema 保留，将开关改为 `true` 后恢复。
-- Spec Round1 只读取编号需求，生成完整的抽象规约：辅助数学定义 `spec`、包含抽象 `requires/ensures` 的 `contract`、符号含义 `concept_mapping`，以及需要时的抽象断言或不变量 `annotations`、证明属性 `attributes`。结果保存到 `agent2/spec_round1.json`。
-- Spec Round2 读取抽象规约、独立验证条件、带行号的源码和目标函数签名，判断哪些条件属于该函数，再返回 `bindings`（符号对应）、`locations`（注解位置）和可选的 `excluded`（范围外条件及原因）。本地替换占位符、按条件组装合约和插入注解；Round2 没有重写数学公式的返回字段。
+- Spec Round1 读取编号需求和目标函数签名，生成抽象规约。`spec` 是辅助数学定义，`contract` 是含占位符的合约，`concept_mapping` 解释符号，`annotations` 和 `attributes` 提供证明内容和属性。结果保存到 `agent2/spec_round1.json`。
+- Spec Round2 读取抽象规约和带行号的源码，返回变量对应 `bindings`、注解位置 `locations`，并可通过 `rewrites` 按原目标编号改写条件。它也可以替换数学定义和证明属性、补充 `decreases` 或添加证明。改写应保留原目标的含义和合法输入范围。工具应用补丁并保护可执行实现。
 - 本地流程按函数名嵌入对应合约，为显式返回类型绑定名称 `result`，并调用 Verus。普通函数保留函数体，支持的打印函数在验证副本中确定性转换为 Ghost 输出迹。
 - 当前 Agent3 只执行 EX1，直接读取最新源码和 Verus 日志修改规约及证明。PS1、PS2、PS3、PS4 的实现与提示词保留，当前 CLI 不调用这些策略及其诊断。
 - 当前 `cheat_enabled = true`、`cheat_iterations = 2`。初验已证明时直接结束；初验为 `unproved` 或 `spec_error` 时直接进入 EX1，最多两轮。EX1 可根据实现修改规约及证明，函数实现保持原样；EX1 的验证结果单独保存。`--iter N` 调整本次 EX1 轮数，`--iter 0` 只做初验。
@@ -18,7 +18,7 @@
 同时保存数据集的 `correctness`（`true` / `false`，未知时为 `null`），供本地查看原始整份提交的评测标签，该字段不发送给 LLM。
 `requirement` 保存模型拆解后的编号需求。当前冻结 Req Round2 的运行不生成 `functions`；启用 Round2 的运行和历史结果中，该字段每项包含 `name`、`signature`、`description` 和 `variable_mapping`。
 `concept_mapping` 每项包含 `concept`（符号含义）和 `spec_symbols`（抽象符号列表），例如 `{"concept": "输入整数", "spec_symbols": ["input_number"]}`。合约和注解使用 `{{input_number}}` 这样的占位符；`{{spec}}::successor` 表示当前函数数学模块中的定义。数学定义本身使用自己的形参，保持原文。旧运行中的 `successor.x`、`successor.result` 对应格式继续支持。
-`agent2/spec_round2.json` 的函数组保存本地替换后的 `contract`、`annotations`，原样保留 `spec`、`concept_mapping`，并在 `binding` 中记录第二轮原始对应表。每条条件在 `goals` 中记录为 `bound`、`unbound` 或 `outside_scope`。无法对应的符号或位置填写 `null`，原条件保存在 `unbound`；范围外条件连同排除原因保存在 `excluded`，不插入当前函数。某一条件未对应不会清空其他已对应条件。
+`agent2/spec_round2.json` 保存已应用改写的规约和证明。`binding` 记录第二轮补丁，`goals` 保留每条原目标的编号、原文、对应状态和改写文本。无法对应的目标归入 `unbound`，范围外目标及原因归入 `excluded`。Agent5 审查时会对照原题全文、Round1 骨架、Round2 和最终规约。
 顶层 `binding_coverage.complete` 说明当前函数范围内的目标是否全部完成对应；`outside_scope` 列出当前范围不承担的目标，`all_goals_covered` 另行记录整份初始规约是否都被覆盖。范围内仍有未对应目标时，部分证明成功记为 `partial` 并暂停修复。范围外目标不阻止计算函数继续验证和修复；这种函数级 `proved` 不代表打印等整程序目标已验证。所有目标都被排除时也不计为完整通过。
 合约对应会检查变量的作用域：函数体内的 `tmp` 等局部变量可以用于适当位置的中间注解，函数级后置条件使用命名返回值 `result`。错误对应会反馈给模型重试，原模型响应仍保留在调用记录中。
 `attributes` 在 Round1 按数学关系生成，本地放在对应函数声明前；例如 `#[verifier::nonlinear]` 用于启用非线性算术推理。
@@ -42,7 +42,7 @@ PS3 接收当前源码、日志、本地定位点和已有证明注解，仅返�
 历史修复轮的 `repair_PS*.json`、`verification.*`、`spec.json` 和 `annotations.json` 可用于审阅各轮改动。当前 EX1 的轮数由 `--iter N` 或配置中的 `cheat_iterations` 控制，材料独立保存在 `agent3/EX1/`。
 
 完整抽象规约与各函数的对应结果分别保存检查点；第二轮失败或中断后继续运行，可沿用已完成的第一轮。已完成阶段再次手动执行时，默认重新请求模型生成该阶段结果。
-本地仅替换 `{{symbol}}` 占位符，并根据登记位置插入原有注解模板，生成 `agent2/spec_round2.json` 和 `verification.rs`。第一轮决定验证什么，第二轮决定符号对应什么、注解放在哪里。
+工具按目标编号应用改写、替换 `{{symbol}}`，并在登记的位置插入证明，生成 `agent2/spec_round2.json` 和 `verification.rs`。
 同一份数学定义分别放入各函数的独立模块，`{{spec}}` 由本地替换为对应模块名。旧运行仍可继续验证和回译；新一轮 Agent2 使用完整抽象规约协议。
 
 

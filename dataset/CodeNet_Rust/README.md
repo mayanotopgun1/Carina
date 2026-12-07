@@ -14,6 +14,10 @@
 {"description": "题目描述，包含输入输出格式和样例", "code": "Rust 源代码", "correctness": true}
 ```
 
+这是提交级数据集：同一道题目可以对应多份代码提交，因此多行会重复同一份自然语言需求。题目身份使用 `metadata.csv` 的 `p_id`，提交身份使用 `s_id`。
+
+Carina_B 的默认批处理按题目取样，每题最多选择一个 `Accepted` 正例和一个错误提交，负例优先选择 `Wrong Answer`；缺一类就只取现有的一条。`Judge Not Available` 不作为确定负例。完整的 `records.jsonl` 和 `metadata.csv` 保持原样，实际入选行号保存在对应 `runs/batchN/selection.json`，不额外复制整份数据集。
+
 `correctness: true` 表示原始评测状态为 `Accepted`；`false` 表示未获得
 `Accepted`。具体原因查看 `metadata.csv` 的 `status`，包括 Wrong Answer、
 Compile Error 等；其中 2 条为 Judge Not Available，不能据此判定实现错误。

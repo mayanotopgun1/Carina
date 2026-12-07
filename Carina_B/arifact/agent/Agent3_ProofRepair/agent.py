@@ -6,10 +6,13 @@ import re
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
 
+from Carina_B.carina_b.body_guard import (
+    erase_ghost_proofs, extract_function_bodies, verify_function_body,
+)
 from Carina_B.carina_b.inventory import SourceError, mask_source, strip_comments
 from Carina_B.carina_b.llm import LLMError
 from Carina_B.carina_b.repair_context import output_repair_context
-from Carina_B.carina_b.verifier import validate_function_attributes
+from Carina_B.carina_b.verifier import _reject_trusted, validate_function_attributes
 
 ROOT = Path(__file__).resolve().parent
 PROMPT_PS1 = ROOT / 'prompt/prompt_PS1.prompt'
@@ -92,20 +95,31 @@ def validate_syntax_repair(value: Mapping[str, Any], functions: list) -> None:
 
 
 def validate_cheat_repair(value: Mapping[str, Any], functions: list,
-                          sites: Optional[list] = None) -> None:
-    """EX1 changes specifications and local proofs, leaving implementation fixed."""
-    if not isinstance(value, dict) or set(value) != {'functions', 'annotations'}:
-        raise ValueError('EX1 must return exactly functions and annotations')
+                          base_bodies: Optional[Mapping[str, str]] = None) -> None:
+    """EX1 updates specifications and/or direct annotated function bodies."""
+    if not isinstance(value, dict) or set(value) != {'functions'}:
+        raise ValueError('EX1 must return exactly functions')
     _validate_function_entries(value['functions'], functions)
-    _validate_specification_fields(value['functions'], 'EX1')
     for function in value['functions']:
+        fields = set(function) - {'name'}
+        if not fields or fields - {'spec', 'contract', 'attributes', 'body'}:
+            raise ValueError('EX1 repair entries require at least one of spec, contract, attributes or body')
         for field in ('spec', 'contract'):
             if field in function:
+                if not isinstance(function[field], str):
+                    raise ValueError(field + ' must be text')
                 _validate_fragment_boundary(function[field], field)
-    if sites is not None and not isinstance(sites, list):
-        raise ValueError('EX1 proof sites must be an array')
-    validate_proof_completion({'reason': 'Validate a local proof patch.',
-                              'annotations': value['annotations']}, sites or [])
+        if 'attributes' in function:
+            validate_function_attributes(function['attributes'])
+        if 'body' in function:
+            if not isinstance(function['body'], str) or not function['body'].strip():
+                raise ValueError('body must be nonempty text')
+            name = function['name']
+            if base_bodies is not None and name in base_bodies:
+                verify_function_body(base_bodies[name], function['body'], name)
+            else:
+                _reject_trusted(function['body'])
+                erase_ghost_proofs(function['body'])
 
 
 def validate_proof_completion(value: Mapping[str, Any], sites: list) -> None:
@@ -335,42 +349,19 @@ class ProofRepairAgent:
 
     def situation3(self, source: str, log: str, functions: list, function_id: str,
                    specification: Mapping[str, Any], implementation: str,
-                   sites: Optional[list] = None,
-                   annotations: Optional[list] = None) -> Dict[str, Any]:
+                   base_bodies: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
         payload = _payload(source, log, functions)
         if not isinstance(implementation, str) or not implementation.strip():
             raise LLMError('Agent3 EX1 requires the complete Rust implementation')
         payload['specification'] = _specification_payload(specification, functions, 'EX1')
         payload['implementation'] = strip_comments(implementation)
-        public_sites = []
-        seen = set()
-        if sites is not None and not isinstance(sites, list):
-            raise LLMError('Agent3 EX1 proof sites must be an array')
-        for site in sites or []:
-            if (not isinstance(site, Mapping)
-                    or not isinstance(site.get('id'), str) or not site['id'].strip()
-                    or site['id'] in seen or site.get('function') not in functions
-                    or site.get('kind') not in {'invariant', 'proof'}
-                    or type(site.get('line')) is not int or site['line'] < 1
-                    or not isinstance(site.get('context'), str) or not site['context'].strip()):
-                raise LLMError('Agent3 EX1 proof sites must identify distinct source locations')
-            seen.add(site['id'])
-            public_sites.append(_clean_site(site))
-        existing = [] if annotations is None else annotations
-        if not isinstance(existing, list):
-            raise LLMError('Agent3 EX1 annotations must be an array')
-        allowed = {site['id']: site['kind'] for site in public_sites}
-        registered = set()
-        for item in existing:
-            if (not isinstance(item, Mapping) or set(item) != {'site', 'kind', 'text'}
-                    or item.get('site') not in allowed or item['site'] in registered
-                    or item.get('kind') != allowed[item['site']]
-                    or not isinstance(item.get('text'), str)):
-                raise LLMError('Agent3 EX1 existing annotations must match registered proof sites')
-            registered.add(item['site'])
-        payload['sites'] = public_sites
-        payload['annotations'] = [dict(item) for item in existing]
-        validator = lambda value: validate_cheat_repair(value, functions, public_sites)
+        resolved_bodies = base_bodies
+        if resolved_bodies is None:
+            try:
+                resolved_bodies = extract_function_bodies(source, functions)
+            except SourceError:
+                resolved_bodies = None
+        validator = lambda value: validate_cheat_repair(value, functions, base_bodies=resolved_bodies)
         result = self.client.complete_json(
             'agent3-repair-EX1', function_id, _read(PROMPT_EX1), payload,
             validator, json.loads(_read(SCHEMA_EX1)),
@@ -380,42 +371,19 @@ class ProofRepairAgent:
 
     def syntax_fix(self, source: str, log: str, functions: list, function_id: str,
                    specification: Mapping[str, Any], implementation: str,
-                   sites: Optional[list] = None,
-                   annotations: Optional[list] = None) -> Dict[str, Any]:
+                   base_bodies: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
         payload = _payload(source, log, functions)
         if not isinstance(implementation, str) or not implementation.strip():
             raise LLMError('Agent3 syntax_fix requires the complete Rust implementation')
         payload['specification'] = _specification_payload(specification, functions, 'EX1')
         payload['implementation'] = strip_comments(implementation)
-        public_sites = []
-        seen = set()
-        if sites is not None and not isinstance(sites, list):
-            raise LLMError('Agent3 syntax_fix proof sites must be an array')
-        for site in sites or []:
-            if (not isinstance(site, Mapping)
-                    or not isinstance(site.get('id'), str) or not site['id'].strip()
-                    or site['id'] in seen or site.get('function') not in functions
-                    or site.get('kind') not in {'invariant', 'proof'}
-                    or type(site.get('line')) is not int or site['line'] < 1
-                    or not isinstance(site.get('context'), str) or not site['context'].strip()):
-                raise LLMError('Agent3 syntax_fix proof sites must identify distinct source locations')
-            seen.add(site['id'])
-            public_sites.append(_clean_site(site))
-        existing = [] if annotations is None else annotations
-        if not isinstance(existing, list):
-            raise LLMError('Agent3 syntax_fix annotations must be an array')
-        allowed = {site['id']: site['kind'] for site in public_sites}
-        registered = set()
-        for item in existing:
-            if (not isinstance(item, Mapping) or set(item) != {'site', 'kind', 'text'}
-                    or item.get('site') not in allowed or item['site'] in registered
-                    or item.get('kind') != allowed[item['site']]
-                    or not isinstance(item.get('text'), str)):
-                raise LLMError('Agent3 syntax_fix existing annotations must match registered proof sites')
-            registered.add(item['site'])
-        payload['sites'] = public_sites
-        payload['annotations'] = [dict(item) for item in existing]
-        validator = lambda value: validate_cheat_repair(value, functions, public_sites)
+        resolved_bodies = base_bodies
+        if resolved_bodies is None:
+            try:
+                resolved_bodies = extract_function_bodies(source, functions)
+            except SourceError:
+                resolved_bodies = None
+        validator = lambda value: validate_cheat_repair(value, functions, base_bodies=resolved_bodies)
         result = self.client.complete_json(
             'agent3-syntax-fix', function_id, _read(PROMPT_SYNTAX), payload,
             validator, json.loads(_read(SCHEMA_EX1)),

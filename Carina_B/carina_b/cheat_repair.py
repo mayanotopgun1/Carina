@@ -13,10 +13,9 @@ import re
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
 
+from .body_guard import extract_function_bodies, replace_and_verify_bodies
 from .inventory import mask_source
-from .ex1_proofs import apply_proof_updates, proof_context, restore_owned_proofs
 from .output_support import materialize_output_support
-from .proof_annotations import strip_annotations
 from .repair import RESOURCES, merge_proof_attributes, merge_syntax_repair
 from .repair_diagnostics import diagnostic_gate
 from .repair_context import CONTEXT_RESOURCES
@@ -158,11 +157,16 @@ def run_cheat_repairs(out: Path, code: Optional[str], specification: Mapping[str
     try:
         current_specification = _normal_specification(out, specification, normal_result, source_path)
         # Validate the canonical base before asking the model to patch it.
-        compose_verus(code, current_specification, exclude_main=exclude_main)
+        clean_base = compose_verus(code, current_specification, exclude_main=exclude_main)
+        functions = [group['name'] for group in current_specification['functions']]
+        base_bodies = extract_function_bodies(clean_base, functions)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         cheat.update(stop_reason='conflict', conflict='正常修复规约基线不可用：' + str(exc))
         return publish()
-    functions = [group['name'] for group in current_specification['functions']]
+    try:
+        current_bodies = extract_function_bodies(source, functions)
+    except SourceError:
+        current_bodies = dict(base_bodies)
     identity = getattr(client, 'cache_identity',
                        {'model': str(getattr(client, 'model', 'configured-client'))})
     stage_identity = getattr(client, 'cache_identity_for_stage', lambda _stage: identity)
@@ -190,24 +194,16 @@ def run_cheat_repairs(out: Path, code: Optional[str], specification: Mapping[str
                            CHEAT_REPAIR, strategy_name(CHEAT_REPAIR), proof_iteration, max_iterations)
             cheat.update(iterations=proof_iteration, applied=applied)
         try:
-            try:
-                sites, annotations = proof_context(source, functions)
-            except SourceError:
-                # A malformed source boundary can be fixed through a spec
-                # patch first. No unregistered proof location is guessed.
-                sites = []
-                annotations = []
             if is_syntax_pass:
                 decision_path = round_directory / 'repair_syntax.json'
                 decision = checkpoint(
                     out, decision_path,
                     {'source': source, 'verification_log': log, 'functions': functions,
                      'specification': current_specification, 'implementation': implementation,
-                     'sites': sites, 'annotations': annotations,
                      'llm': stage_identity('agent3-syntax-fix'), 'syntax_iteration': syntax_iteration},
                     lambda: agent.syntax_fix(
                         source, log, functions, function_id + '__syntax_' + str(syntax_iteration),
-                        current_specification, implementation, sites=sites, annotations=annotations),
+                        current_specification, implementation, base_bodies=base_bodies),
                     [RESOURCES / 'prompt_syntax.prompt',
                      RESOURCES / ('schema_' + CHEAT_REPAIR + '.json'), *CONTEXT_RESOURCES],
                 )
@@ -217,52 +213,57 @@ def run_cheat_repairs(out: Path, code: Optional[str], specification: Mapping[str
                     out, decision_path,
                     {'source': source, 'verification_log': log, 'functions': functions,
                      'specification': current_specification, 'implementation': implementation,
-                     'sites': sites, 'annotations': annotations,
                      'llm': stage_identity('agent3-repair-EX1'), 'iteration': proof_iteration},
                     lambda: agent.situation3(
                         source, log, functions, function_id + '__cheat_' + str(proof_iteration),
-                        current_specification, implementation, sites=sites, annotations=annotations),
+                        current_specification, implementation, base_bodies=base_bodies),
                     [RESOURCES / ('prompt_' + CHEAT_REPAIR + '.prompt'),
                      RESOURCES / ('schema_' + CHEAT_REPAIR + '.json'), *CONTEXT_RESOURCES],
                 )
             # Cached model responses must pass the same implementation boundary.
-            validate_cheat_repair(decision, functions, sites)
+            validate_cheat_repair(decision, functions, base_bodies=base_bodies)
             cheat['decision'] = decision_path.relative_to(out).as_posix()
             write_json(directory / ('repair_' + CHEAT_REPAIR + '.json'), decision)
-            repaired = merge_syntax_repair(current_specification, {
-                'reason': 'Apply the specification fields of this local patch.',
-                'functions': decision['functions'],
-            })
+            spec_patches = [
+                {k: v for k, v in fn.items() if k in {'name', 'spec', 'contract', 'attributes'}}
+                for fn in decision['functions']
+                if any(k in fn for k in ('spec', 'contract', 'attributes'))
+            ]
+            round_body_patches = {
+                fn['name']: fn['body'] for fn in decision['functions'] if 'body' in fn
+            }
+            repaired = (
+                merge_syntax_repair(current_specification, {
+                    'reason': 'Apply the specification fields of this local patch.',
+                    'functions': spec_patches,
+                })
+                if spec_patches else copy.deepcopy(current_specification)
+            )
+            next_bodies = {**current_bodies, **round_body_patches}
             try:
-                merged = strip_annotations(source)
-                if repaired != current_specification:
-                    merged = merge_verification_source(
-                        compose_verus(code, current_specification, exclude_main=exclude_main), merged,
-                        compose_verus(code, repaired, exclude_main=exclude_main))
-                restored = restore_owned_proofs(source, merged)
-                repaired_source = (apply_proof_updates(restored, decision['annotations'], functions)
-                                   if decision['annotations'] else restored)
-                try:
-                    _sites, annotations = proof_context(repaired_source, functions)
-                except SourceError:
-                    if decision['annotations']:
-                        raise
-                    annotations = []
+                fresh_base = compose_verus(code, repaired, exclude_main=exclude_main)
+                if normal_result.get('input_modified'):
+                    merged = (
+                        merge_verification_source(
+                            compose_verus(code, current_specification, exclude_main=exclude_main),
+                            source,
+                            fresh_base,
+                        )
+                        if repaired != current_specification else source
+                    )
+                    repaired_source = replace_and_verify_bodies(merged, round_body_patches, functions)
+                else:
+                    repaired_source = replace_and_verify_bodies(fresh_base, next_bodies, functions)
             except (RepairConflict, SourceError) as exc:
                 cheat.update(stop_reason='conflict', conflict=str(exc))
                 logger.info('Agent3 EX1 建议与当前编辑冲突，保留最新验证结果：%s', exc)
                 return publish()
-            for group in repaired['functions']:
-                if 'binding' in group:
-                    group['annotations'] = [item for item in annotations
-                                            if item['site'].startswith(group['name'] + '.')]
             path = round_directory / 'verification.rs'
             source_bytes = repaired_source.encode('utf-8')
             materialize_output_support(path, repaired_source)
             path.write_bytes(source_bytes)
             if not normal_result.get('input_modified'):
                 write_json(round_directory / 'spec.json', repaired)
-            write_json(round_directory / 'annotations.json', {'annotations': annotations})
             step_label = f'语法消错第 {syntax_iteration} 次' if is_syntax_pass else f'EX1 第 {proof_iteration} 轮'
             logger.info('Agent3 %s开始实际 Verus 复验', step_label)
             verified = classify_verification(verifier.verify(path, round_directory))
@@ -289,9 +290,9 @@ def run_cheat_repairs(out: Path, code: Optional[str], specification: Mapping[str
             (directory / 'verification.log').write_bytes(log_bytes)
             if not normal_result.get('input_modified'):
                 write_json(directory / 'spec.json', repaired)
-            write_json(directory / 'annotations.json', {'annotations': annotations})
             saved = publish()
             current_specification = repaired
+            current_bodies = next_bodies
             source, log = repaired_source, log_bytes.decode('utf-8')
             logger.info('Agent3 %s实际复验结果：%s', step_label, verified['status'])
             if cheat['stop_reason'] != 'continue':

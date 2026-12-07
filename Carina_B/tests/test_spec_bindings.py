@@ -1,4 +1,4 @@
-"""Requirement templates are rendered locally; model fixtures supply mappings only."""
+"""Render source-round bindings and edits against the original requirement goals."""
 import copy
 import tempfile
 import unittest
@@ -89,12 +89,42 @@ class SpecBindingTests(unittest.TestCase):
         self.assertIn('0 <= (x + 1)', compound['contract'])
         self.assertIn('ensures (result@)', compound['contract'])
 
-    def test_round2_cannot_return_a_rewritten_contract_spec_or_attributes(self):
-        for name, value in (('contract', 'ensures true,'), ('spec', ''), ('attributes', []),
-                            ('source', 'fn solve() {}')):
+    def test_round2_rejects_wholesale_contract_or_source_replacements(self):
+        for name, value in (('contract', 'ensures true,'), ('source', 'fn solve() {}')):
             patched = {**response(), name: value}
-            with self.subTest(field=name), self.assertRaisesRegex(ValueError, '仅返回'):
+            with self.subTest(field=name), self.assertRaises(ValueError):
                 validate_binding_response(patched, abstract_spec(), [])
+
+    def test_rewrites_require_unique_existing_targets_and_one_condition(self):
+        item = {'target': 'contract.requires.0', 'text': '0 <= {{input_value}} < 10'}
+        invalid = (
+            [{**item, 'target': 'contract.requires.9'}],
+            [item, item],
+            [{**item, 'text': '  '}],
+            [{**item, 'text': 'ensures {{input_value}} < 10'}],
+            [{**item, 'text': '{{input_value}} < 10, true'}],
+        )
+        for rewrites in invalid:
+            with self.subTest(rewrites=rewrites), self.assertRaises(ValueError):
+                validate_binding_response({**response(), 'rewrites': rewrites}, abstract_spec(), [])
+
+    def test_rewrites_bind_symbols_used_in_the_resulting_templates(self):
+        first = abstract_spec()
+        first['concept_mapping'][0]['spec_symbols'].append('input_alias')
+        second = response()
+        second['bindings'][0]['symbol'] = 'input_alias'
+        second['rewrites'] = [
+            {'target': 'contract.requires.0', 'text': '0 <= {{input_alias}} && {{input_alias}} < 10'},
+            {'target': 'contract.ensures.0', 'text': '{{returned_value}} == {{spec}}::successor({{input_alias}})'},
+        ]
+        bound = bind_specification(first, second, 'solve', [])
+        self.assertIn('0 <= (x as int) && (x as int) < 10', bound['contract'])
+        self.assertIn('_carina_spec_solve::successor((x as int))', bound['contract'])
+        self.assertEqual(bound['unbound'], [])
+        self.assertIn('{{input_value}}', bound['goals'][0]['template'])
+        self.assertIn('{{input_alias}}', bound['goals'][0]['rewritten_template'])
+        with self.assertRaises(ValueError):
+            validate_binding_response({**second, 'bindings': response()['bindings']}, first, [])
 
     def test_binding_response_requires_every_symbol_once_and_only_declared_symbols(self):
         variants = [response(), response(), response(), response()]
@@ -331,6 +361,23 @@ class SpecBindingTests(unittest.TestCase):
         self.assertIn('((i <= n) && true), // decreases is only a comment', text)
         self.assertIn('n <= 10, // bound comment', text)
         self.assertEqual(text.count('\ndecreases\n'), 1)
+
+    @unittest.skipUnless(discover_verus(), 'Verus is not installed')
+    def test_real_verus_accepts_a_termination_measure_added_in_round2(self):
+        code = 'fn lower(x: u32) -> u32 { if x == 0 { 0 } else { lower(x - 1) } }'
+        first = abstract_spec()
+        first['contract'] = ('requires 0 <= {{input_value}} && {{input_value}} < 10,\n'
+                             'ensures {{returned_value}} == 0,')
+        bound = bind_specification(first, {**response(), 'decreases': '{{input_value}}'}, 'lower', [])
+        unit = compose_verus(code, {'functions': [bound]})
+        self.assertEqual(len(bound['goals']), 2)
+        self.assertIn('{ if x == 0 { 0 } else { lower(x - 1) } }', unit)
+        with tempfile.TemporaryDirectory(prefix='carina-round2-termination-fixture-') as temporary:
+            directory = Path(temporary)
+            source = directory / 'verification.rs'
+            source.write_text(unit, encoding='utf-8')
+            result = RustVerifier(timeout=30, crate_type='lib').verify(source, directory)
+            self.assertEqual(result['status'], 'proved', (directory / 'verification.log').read_text())
 
     @unittest.skipUnless(discover_verus(), 'Verus is not installed')
     def test_real_verus_accepts_two_bound_invariant_templates_at_one_loop(self):

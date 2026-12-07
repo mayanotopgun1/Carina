@@ -56,7 +56,7 @@ class DriftCheckTests(unittest.TestCase):
         self.out = self.root / 'run14'
         self.sample = Sample(
             's718255614',
-            'Original prose stays local.',
+            'The original statement allows every integer from 1 to 1000.',
             'fn solve(l: i64) -> i64 {\n    let a = l / 3;\n    a * a * a\n}\nfn main() {}\n',
             str(self.root / 'case.json'),
             0,
@@ -106,8 +106,62 @@ class DriftCheckTests(unittest.TestCase):
         })
         self.assertIn('(l as real) / 3.0', materials['baseline']['functions'][0]['spec'])
         self.assertIn('(l / 3) as real', materials['final']['functions'][0]['spec'])
-        for hidden in ('let a = l / 3', 'Wrong Answer', 'Original prose', self.sample.sample_id):
+        self.assertEqual(materials['baseline']['original_requirement'], self.sample.description)
+        for hidden in ('let a = l / 3', 'Wrong Answer', self.sample.sample_id):
             self.assertNotIn(hidden, str(materials))
+
+    def test_agent5_receives_original_round1_even_after_manual_spec_sync(self):
+        self.prepare()
+        original_round1 = {
+            'spec': 'spec fn target(x: int) -> int { x }',
+            'contract': 'requires 1 <= {{input}} <= 1000, ensures {{result}} == {{input}},',
+            'concept_mapping': [{'concept': '输入', 'spec_symbols': ['input'], 'label': 'SECRET_LABEL'}],
+            'annotations': [{'kind': 'proof', 'text': 'assert({{input}} >= 1);', 'description': '输入范围',
+                             'implementation': 'SECRET_BODY'}],
+            'correctness': False,
+        }
+        generated = '.debug/spec_sync/generated_spec_round1.json'
+        write_json(self.out / generated, original_round1)
+        write_json(self.out / 'agent2/spec_round1.json', {**original_round1, 'contract': 'ensures true,'})
+
+        client = RecordedDriftClient()
+        result = run_stage('agent5', self.sample, self.out, client)
+        baseline = client.calls[0]['payload']['baseline']
+        self.assertEqual(baseline['original_requirement'], self.sample.description)
+        self.assertEqual(baseline['round1_spec'], {
+            'spec': original_round1['spec'], 'contract': original_round1['contract'],
+            'concept_mapping': [{'concept': '输入', 'spec_symbols': ['input']}],
+            'annotations': [{'kind': 'proof', 'text': 'assert({{input}} >= 1);', 'description': '输入范围'}],
+        })
+        self.assertEqual(result['sources']['round1_spec'], generated)
+        self.assertIn(generated, (self.out / 'agent5/drift.md').read_text(encoding='utf-8'))
+
+    def test_agent5_receives_goal_rewrites_and_current_proof_text(self):
+        self.prepare()
+        rewrite = {'target': 'annotation:0', 'kind': 'proof', 'status': 'bound',
+                   'site': 'solve.entry', 'rewritten_template': 'assert(l >= 1);'}
+        for relative, annotation in (
+            ('agent2/spec_round2.json', 'assert(l >= 1);'),
+            ('agent3/EX1/spec.json', 'assert(l >= 2);'),
+        ):
+            path = self.out / relative
+            saved = read_json(path)
+            saved['functions'][0].update(
+                goals=[{**rewrite, 'template': 'assert({{l}} >= 1);'}],
+                annotations=[{'site': 'solve.entry', 'kind': 'proof', 'text': annotation}],
+                binding={'bindings': [], 'locations': [], 'spec': 'duplicate helper text'},
+            )
+            write_json(path, saved)
+
+        client = RecordedDriftClient()
+        run_stage('agent5', self.sample, self.out, client)
+        payload = client.calls[0]['payload']
+        initial = payload['baseline']['functions'][0]
+        final = payload['final']['functions'][0]
+        self.assertEqual(initial['goals'], [rewrite])
+        self.assertEqual(initial['annotations'][0]['text'], 'assert(l >= 1);')
+        self.assertEqual(final['annotations'][0]['text'], 'assert(l >= 2);')
+        self.assertNotIn('spec', initial['binding'])
 
     def test_validator_rejects_malformed_or_empty_inconsistent_reports(self):
         with self.assertRaises(ValueError):

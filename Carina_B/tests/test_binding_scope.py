@@ -72,6 +72,10 @@ class BindingScopeTests(unittest.TestCase):
         value['locations'] = [{'annotation': 0, 'site': 'calc.loop1.entry'}]
         validate_contract_binding_scope(value, abstract, self.code, 'calc')
 
+        value['rewrites'] = [{'target': 'contract.ensures.0', 'text': '{{answer}} == {{state}}'}]
+        with self.assertRaisesRegex(ValueError, 'state.*局部变量 tmp'):
+            validate_contract_binding_scope(value, abstract, self.code, 'calc')
+
     def test_explicitly_excluded_output_condition_does_not_apply_boundary_check(self):
         abstract = first('requires {{input}} >= 1, ensures {{answer}} >= 0, {{stdout}} == seq![],')
         value = response(excluded=[{'target': 'contract.ensures.1',

@@ -503,7 +503,7 @@ def run_stage(stage: str, sample: Sample, out: Path, client: Optional[Any] = Non
         for function in functions:
             path = out / '.debug/spec_functions' / (function['name'] + '.json')
             result = stage_checkpoint(path,
-                                {'protocol': 'symbol-mapping-v2', 'sample_id': req['sample_id'],
+                                {'protocol': 'editable-binding-v3', 'sample_id': req['sample_id'],
                                  'requirement': req['requirement'], 'round1': first,
                                  'function': function, 'source': binding_source,
                                  'output_trace': trace.functions.get(function['name']), 'llm': llm_identity},

@@ -72,8 +72,7 @@ class CheatRepairTests(unittest.TestCase):
         }]}
 
     def decision(self, delta=2):
-        return {'annotations': [],
-                'functions': [{'name': 'solve',
+        return {'functions': [{'name': 'solve',
                                'spec': 'pub open spec fn goal(x: int) -> int { x + ' + str(delta) + ' }'}]}
 
     def prepare(self, root, status='unproved', source=None):
@@ -176,7 +175,6 @@ class CheatRepairTests(unittest.TestCase):
                 (out / 'agent3' / name).write_bytes((out / 'agent3/round2' / name).read_bytes())
             before = self.normal_snapshot(out)
             client = ScriptedClient([{
-                'annotations': [],
                 'functions': [{'name': 'solve', 'contract':
                                'requires x <= 10,\nensures result as int == x as int + 3,'}],
             }])
@@ -205,7 +203,7 @@ class CheatRepairTests(unittest.TestCase):
                                        'ensures result as int == x as int + 9,')
             out, spec, normal = self.prepare(Path(tmp), source=edited)
             before = self.normal_snapshot(out)
-            client = ScriptedClient([{'annotations': [], 'functions': [
+            client = ScriptedClient([{'functions': [
                 {'name': 'solve', 'contract': 'requires x <= 10,\nensures result as int == x as int + 2,'}]}])
             verifier = RecordedVerifier([])
             result = self.run_engine(out, spec, normal, verifier, client)
@@ -255,7 +253,6 @@ class CheatRepairTests(unittest.TestCase):
                 'functions': [{**original['functions'][0],
                                'spec': 'pub open spec fn goal(x: int) -> int { x + 2 }'}],
             }))
-            self.assertEqual(read_json(out / 'agent3/EX1/annotations.json'), {'annotations': [annotation]})
             self.assertEqual(before, self.normal_snapshot(out))
 
     def test_replays_historical_strategy_codes_without_renaming_old_evidence(self):
@@ -286,7 +283,7 @@ class CheatRepairTests(unittest.TestCase):
     def test_empty_patches_recheck_and_use_the_remaining_rounds(self):
         with tempfile.TemporaryDirectory() as tmp:
             out, spec, normal = self.prepare(Path(tmp))
-            client = ScriptedClient([{'annotations': [], 'functions': []}] * 3)
+            client = ScriptedClient([{'functions': []}] * 3)
             verifier = RecordedVerifier(['unproved'] * 3)
             result = self.run_engine(out, spec, normal, verifier, client, max_iterations=3)
             self.assertEqual(len(client.calls), 3)
@@ -300,7 +297,7 @@ class CheatRepairTests(unittest.TestCase):
     def test_empty_patch_after_an_edit_still_rechecks_the_latest_source(self):
         with tempfile.TemporaryDirectory() as tmp:
             out, spec, normal = self.prepare(Path(tmp))
-            client = ScriptedClient([self.decision(3), {'annotations': [], 'functions': []}])
+            client = ScriptedClient([self.decision(3), {'functions': []}])
             verifier = RecordedVerifier(['unproved', 'unproved'])
             result = self.run_engine(out, spec, normal, verifier, client)
             self.assertEqual(len(verifier.calls), 2)
@@ -411,7 +408,7 @@ class CheatRepairTests(unittest.TestCase):
             out, spec, normal = self.prepare(Path(tmp))
             before = self.normal_snapshot(out)
             verifier = RecordedVerifier([])
-            invalid = {'annotations': [], 'functions': [
+            invalid = {'functions': [
                 {'name': 'solve', 'source': 'fn solve(x: u32) -> u32 { x + 1 }'}]}
             with patch('Carina_B.carina_b.cheat_repair.checkpoint', return_value=invalid):
                 with self.assertRaises(ValueError):
@@ -423,37 +420,35 @@ class CheatRepairTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out, spec, normal = self.prepare(Path(tmp))
             before = self.normal_snapshot(out)
-            source = (out / 'agent2/verification.rs').read_text()
-            proof = {'site': 'solve.entry', 'kind': 'proof', 'text': 'assert(x <= 10);'}
-            client = ScriptedClient([{'functions': [], 'annotations': [proof]}])
+            annotated_body = '{\n    assert(x <= 10);\n    x + 2\n}'
+            client = ScriptedClient([{'functions': [{'name': 'solve', 'body': annotated_body}]}])
             verifier = RecordedVerifier(['proved'])
             result = self.run_engine(out, spec, normal, verifier, client)
             self.assertEqual(result['status'], 'proved')
             self.assertEqual(len(verifier.calls), 1)
-            self.assertEqual(strip_annotations(Path(result['unit']).read_text()), source)
-            self.assertEqual(current_annotations(Path(result['unit']).read_text()), [proof])
+            proposed = Path(result['unit']).read_text()
+            self.assertIn('assert(x <= 10);', proposed)
+            self.assertIn('x + 2', proposed)
             self.assertEqual(read_json(out / 'agent3/EX1/spec.json'), spec)
             self.assertEqual(before, self.normal_snapshot(out))
             payload = client.calls[0][2]
-            self.assertIn('solve.entry', [site['id'] for site in payload['sites']])
-            self.assertEqual(payload['annotations'], [])
+            self.assertNotIn('sites', payload)
+            self.assertNotIn('annotations', payload)
             decision = read_json(out / 'agent3/EX1/repair_EX1.json')
-            self.assertEqual(set(decision), {'functions', 'annotations'})
+            self.assertEqual(set(decision), {'functions'})
 
     def test_specification_and_proof_changes_are_applied_in_the_same_round(self):
         with tempfile.TemporaryDirectory() as tmp:
             out, spec, normal = self.prepare(Path(tmp))
             before = self.normal_snapshot(out)
-            proof = {'site': 'solve.entry', 'kind': 'proof', 'text': 'assert(x <= 10);'}
-            decision = {**self.decision(), 'annotations': [proof]}
+            annotated_body = '{\n    assert(x <= 10);\n    x + 2\n}'
+            decision = {'functions': [{**self.decision()['functions'][0], 'body': annotated_body}]}
             client = ScriptedClient([decision])
             verifier = RecordedVerifier(['proved'])
             result = self.run_engine(out, spec, normal, verifier, client)
-            updated = copy.deepcopy(spec)
-            updated['functions'][0]['spec'] = decision['functions'][0]['spec']
             proposed = Path(result['unit']).read_text()
-            self.assertEqual(strip_annotations(proposed), compose_verus(self.code, updated))
-            self.assertEqual(current_annotations(proposed), [proof])
+            self.assertIn(decision['functions'][0]['spec'], proposed)
+            self.assertIn('assert(x <= 10);', proposed)
             self.assertEqual(len(verifier.calls), 1)
             self.assertEqual(before, self.normal_snapshot(out))
 
@@ -461,23 +456,20 @@ class CheatRepairTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out, spec, normal = self.prepare(Path(tmp))
             source = (out / 'agent2/verification.rs').read_text()
-            first = {'site': 'solve.entry', 'kind': 'proof', 'text': 'assert(x <= 10);'}
-            second = {**first, 'text': 'assert(x <= 10);\nassert(x + 2 <= 12);'}
-            removed = {**first, 'text': ''}
+            first = '{\n    assert(x <= 10);\n    x + 2\n}'
+            second = '{\n    assert(x <= 10);\n    assert(x + 2 <= 12);\n    x + 2\n}'
+            removed = '{\n    x + 2\n}'
             client = ScriptedClient([
-                {'functions': [], 'annotations': [first]},
-                {'functions': [], 'annotations': [second]},
-                {'functions': [], 'annotations': [removed]},
+                {'functions': [{'name': 'solve', 'body': first}]},
+                {'functions': [{'name': 'solve', 'body': second}]},
+                {'functions': [{'name': 'solve', 'body': removed}]},
             ])
             verifier = RecordedVerifier(['unproved', 'unproved', 'unproved'])
             result = self.run_engine(out, spec, normal, verifier, client, max_iterations=3)
             self.assertEqual(len(verifier.calls), 3)
-            self.assertEqual(client.calls[1][2]['annotations'], [first])
-            self.assertEqual(client.calls[2][2]['annotations'], [second])
             self.assertEqual(client.calls[1][2]['source'], verifier.calls[0][1].decode())
             self.assertEqual(client.calls[2][2]['source'], verifier.calls[1][1].decode())
             self.assertEqual(Path(result['unit']).read_text(), source)
-            self.assertEqual(read_json(out / 'agent3/EX1/annotations.json'), {'annotations': []})
 
     def loop_fixture(self, root):
         code = ('fn solve(n: u32) -> u32 {\n    let mut i = 0u32;\n'
@@ -498,28 +490,23 @@ class CheatRepairTests(unittest.TestCase):
     def test_loop_invariant_is_inserted_at_the_registered_loop_and_keeps_its_body(self):
         with tempfile.TemporaryDirectory() as tmp:
             out, spec, normal, code = self.loop_fixture(Path(tmp))
-            source = (out / 'agent2/verification.rs').read_text()
-            annotation = {'site': 'solve.loop1', 'kind': 'invariant', 'text': 'invariant i <= n,'}
-            client = ScriptedClient([{'functions': [], 'annotations': [annotation]}])
+            annotated_body = ('{\n    let mut i = 0u32;\n'
+                              '    while i < n\n        invariant i <= n,\n    {\n        i += 1;\n    }\n    i\n}')
+            client = ScriptedClient([{'functions': [{'name': 'solve', 'body': annotated_body}]}])
             verifier = RecordedVerifier(['proved'])
             result = run_cheat_repairs(out, code, spec, normal, verifier, client,
                                       'loop-fixture', code, max_iterations=1)
             proposed = Path(result['unit']).read_text()
-            self.assertEqual(strip_annotations(proposed), source)
             self.assertIn('while i < n', proposed)
             self.assertIn('invariant i <= n,', proposed)
             self.assertIn('i += 1;', proposed)
-            self.assertEqual(current_annotations(proposed), [annotation])
-            site = next(item for item in client.calls[0][2]['sites'] if item['id'] == 'solve.loop1')
-            self.assertEqual(site['kind'], 'invariant')
             self.assertEqual(len(verifier.calls), 1)
 
-    def test_cached_proof_with_an_unknown_site_cannot_reach_the_verifier(self):
+    def test_cached_proof_with_mutated_exec_body_cannot_reach_the_verifier(self):
         with tempfile.TemporaryDirectory() as tmp:
             out, spec, normal = self.prepare(Path(tmp))
             before = self.normal_snapshot(out)
-            invalid = {'functions': [], 'annotations': [
-                {'site': 'missing', 'kind': 'proof', 'text': 'assert(true);'}]}
+            invalid = {'functions': [{'name': 'solve', 'body': '{\n    x + 99\n}'}]}
             verifier = RecordedVerifier([])
             with patch('Carina_B.carina_b.cheat_repair.checkpoint', return_value=invalid):
                 with self.assertRaises(ValueError):
@@ -537,29 +524,25 @@ class CheatRepairTests(unittest.TestCase):
             normal['input_modified'] = True
             write_json(out / 'agent2/verification.json', normal)
             before = self.normal_snapshot(out)
-            fixed = {'site': 'solve.existingInvariant1', 'kind': 'invariant',
-                     'text': 'invariant i <= n,\ndecreases n as int - i as int,'}
+            fixed_body = ('{\n    let mut i = 0u32;\n'
+                          '    while i < n\n        invariant i <= n,\n        decreases n as int - i as int,\n    {\n'
+                          '        i += 1;\n    }\n    i\n}')
+            plain_body = '{\n    let mut i = 0u32;\n    while i < n {\n        i += 1;\n    }\n    i\n}'
             client = ScriptedClient([
-                {'functions': [], 'annotations': [fixed]},
-                {'functions': [], 'annotations': [{**fixed, 'text': ''}]},
+                {'functions': [{'name': 'solve', 'body': fixed_body}]},
+                {'functions': [{'name': 'solve', 'body': plain_body}]},
             ])
             verifier = RecordedVerifier(['unproved', 'unproved'])
             result = run_cheat_repairs(out, code, spec, normal, verifier, client,
                                       'handwritten-loop-fixture', code, max_iterations=2)
             self.assertEqual(len(verifier.calls), 2)
-            self.assertEqual(client.calls[0][2]['annotations'], [{
-                **fixed, 'text': 'invariant i <= n + 1,'}])
-            self.assertEqual(client.calls[1][2]['annotations'], [fixed])
             first_source = verifier.calls[0][1].decode()
-            self.assertIn(fixed['text'], first_source)
+            self.assertIn('invariant i <= n,', first_source)
             self.assertNotIn('invariant i <= n + 1,', first_source)
             final_source = Path(result['unit']).read_text()
             self.assertNotIn('invariant', final_source)
             self.assertNotIn('decreases', final_source)
             self.assertIn('i += 1;', final_source)
-            self.assertEqual(''.join(final_source.split()),
-                             ''.join(original.replace('invariant i <= n + 1,', '').split()))
-            self.assertEqual(read_json(out / 'agent3/EX1/annotations.json'), {'annotations': []})
             self.assertEqual(before, self.normal_snapshot(out))
 
     def test_same_round_updates_spec_and_handwritten_proof_while_preserving_execution(self):
@@ -578,10 +561,10 @@ class CheatRepairTests(unittest.TestCase):
             normal['input_modified'] = True
             write_json(out / 'agent2/verification.json', normal)
             before = self.normal_snapshot(out)
-            proof = {'site': 'solve.existingInvariant1', 'kind': 'invariant',
-                     'text': 'invariant i <= n,\ndecreases n as int - i as int,'}
-            client = ScriptedClient([{'functions': [{'name': 'solve', 'spec': new_math}],
-                                      'annotations': [proof]}])
+            fixed_body = ('{\n    let mut i = 0u32;\n'
+                          '    while i < n\n        invariant i <= n,\n        decreases n as int - i as int,\n    {\n'
+                          '        i += 1;\n    }\n    i\n}')
+            client = ScriptedClient([{'functions': [{'name': 'solve', 'spec': new_math, 'body': fixed_body}]}])
             verifier = RecordedVerifier(['proved'])
             result = run_cheat_repairs(out, code, spec, normal, verifier, client,
                                       'joint-handwritten-fixture', code, max_iterations=1)
@@ -589,11 +572,8 @@ class CheatRepairTests(unittest.TestCase):
             self.assertEqual(len(verifier.calls), 1)
             proposed = Path(result['unit']).read_text()
             self.assertIn(new_math, proposed)
-            self.assertIn(proof['text'], proposed)
+            self.assertIn('invariant i <= n,', proposed)
             self.assertNotIn('invariant i <= n + 1,', proposed)
-            normalized = proposed.replace(new_math, old_math).replace(proof['text'], '')
-            self.assertEqual(''.join(normalized.split()),
-                             ''.join(original.replace('invariant i <= n + 1,', '').split()))
             self.assertEqual(before, self.normal_snapshot(out))
 
     @unittest.skipUnless(discover_verus(), 'Verus is not installed')
@@ -608,13 +588,13 @@ class CheatRepairTests(unittest.TestCase):
             self.assertIn('decreases', (out / 'agent2/verification.log').read_text())
             normal['input_modified'] = False
             original = (out / 'agent2/verification.rs').read_text()
-            annotation = {'site': 'solve.loop1', 'kind': 'invariant',
-                          'text': 'invariant i <= n,\ndecreases n as int - i as int,'}
-            client = ScriptedClient([{'functions': [], 'annotations': [annotation]}])
+            annotated_body = ('{\n    let mut i = 0u32;\n'
+                              '    while i < n\n        invariant i <= n,\n        decreases n as int - i as int,\n    {\n'
+                              '        i += 1;\n    }\n    i\n}')
+            client = ScriptedClient([{'functions': [{'name': 'solve', 'body': annotated_body}]}])
             result = run_cheat_repairs(out, code, spec, normal, verifier, client,
                                       'real-verus-loop-fixture', code, max_iterations=1)
             self.assertEqual(result['status'], 'proved', result)
-            self.assertEqual(strip_annotations(Path(result['unit']).read_text()), original)
             self.assertEqual((out / 'agent2/verification.rs').read_text(), original)
             self.assertEqual(read_json(out / 'agent3/EX1/spec.json'), spec)
             self.assert_cheat_marks(result)

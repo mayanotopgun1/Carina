@@ -17,8 +17,7 @@ from Carina_B.tests.test_pipeline import RecordedClient
 class RecordedCheatClient(RecordedClient):
     def complete_json(self, stage, sample_id, system, payload, validator, schema):
         if stage == 'agent3-repair-EX1':
-            value = {'annotations': [],
-                     'functions': [{'name': 'solve',
+            value = {'functions': [{'name': 'solve',
                                     'contract': 'requires 0 <= x < 10, ensures result == x + 2,'}]}
             validator(value)
             return value

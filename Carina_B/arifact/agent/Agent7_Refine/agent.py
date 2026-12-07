@@ -7,10 +7,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 
 from Carina_B.arifact.agent.Agent3_ProofRepair.agent import (
-    _clean_site, _specification_payload, validate_cheat_repair,
+    _specification_payload, validate_cheat_repair,
 )
 from Carina_B.arifact.agent.Agent6_TestGen.agent import MODES, validate_test_suite
-from Carina_B.carina_b.inventory import strip_comments
+from Carina_B.carina_b.body_guard import extract_function_bodies
+from Carina_B.carina_b.inventory import SourceError, strip_comments
 from Carina_B.carina_b.llm import LLMError
 from Carina_B.carina_b.repair_context import output_repair_context
 
@@ -78,8 +79,7 @@ class RefineAgent:
         function_id: str,
         specification: Mapping[str, Any],
         alignment_target: Mapping[str, Any],
-        sites: Optional[list] = None,
-        annotations: Optional[list] = None,
+        base_bodies: Optional[Mapping[str, str]] = None,
     ) -> Dict[str, Any]:
         if not isinstance(source, str) or not source.strip():
             raise LLMError("Agent7 tighten requires Verus source")
@@ -87,29 +87,20 @@ class RefineAgent:
             log = "当前锚点规约已通过 Verus 验证，请按 alignment_target 将规约收紧对齐至原始需求并保持验证通过。"
         context = output_repair_context(source, log)
         context["source"] = strip_comments(context["source"])
-        public_sites = []
-        seen = set()
-        for site in sites or []:
-            if (not isinstance(site, Mapping)
-                    or not isinstance(site.get("id"), str) or not site["id"].strip()
-                    or site["id"] in seen or site.get("function") not in functions
-                    or site.get("kind") not in {"invariant", "proof"}
-                    or type(site.get("line")) is not int or site["line"] < 1
-                    or not isinstance(site.get("context"), str) or not site["context"].strip()):
-                raise LLMError("Agent7 tighten sites must identify distinct source locations")
-            seen.add(site["id"])
-            public_sites.append(_clean_site(site))
-        existing = [dict(item) for item in (annotations or [])]
+        resolved_bodies = base_bodies
+        if resolved_bodies is None:
+            try:
+                resolved_bodies = extract_function_bodies(source, functions)
+            except SourceError:
+                resolved_bodies = None
         payload = {
             **context,
             "verification_log": log,
             "functions": list(functions),
             "specification": _specification_payload(specification, functions, "Agent7"),
             "alignment_target": copy.deepcopy(dict(alignment_target)),
-            "sites": public_sites,
-            "annotations": existing,
         }
-        validator = lambda value: validate_cheat_repair(value, functions, public_sites)
+        validator = lambda value: validate_cheat_repair(value, functions, base_bodies=resolved_bodies)
         raw = self.client.complete_json(
             "agent7-tighten", function_id, _read(PROMPT_TIGHTEN), payload,
             validator, json.loads(_read(SCHEMA_TIGHTEN)),

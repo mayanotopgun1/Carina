@@ -133,6 +133,15 @@ def validate_function_attributes(value: Any) -> list:
     return checked
 
 
+def validate_spec_definitions(spec: str) -> None:
+    """Allow mathematical and proof definitions in the generated module."""
+    _reject_trusted(spec)
+    clean = mask_source(spec)
+    for definition in re.finditer(r'\bfn\b', clean):
+        if not re.search(r'\b(?:spec|proof)\s*$', clean[:definition.start()]):
+            raise SourceError('spec must not define replacement executable functions')
+
+
 def compose_verus(code: str, contract: Mapping[str, Any], *, exclude_main: bool = False) -> str:
     """Insert each function's contract and module-scoped mathematical definitions.
 
@@ -190,12 +199,7 @@ def compose_verus(code: str, contract: Mapping[str, Any], *, exclude_main: bool 
         if attributes:
             start = function_declaration_start(code, fn['start_offset'])
             changes.append((start, start, '\n' + '\n'.join(attributes) + '\n'))
-        _reject_trusted(spec)
-        spec_clean = mask_source(spec)
-        for definition in re.finditer(r'\bfn\b', spec_clean):
-            prefix = spec_clean[:definition.start()]
-            if not re.search(r'\b(?:spec|proof)\s*$', prefix):
-                raise SourceError('spec must not define replacement executable functions')
+        validate_spec_definitions(spec)
         specs.append('mod ' + spec_namespace(name) + ' {\nuse super::*;\n' + spec + '\n}')
         _reject_trusted(text)
         if not text.strip():
@@ -246,7 +250,7 @@ def preflight_verus_support(code: str, *, exclude_main: bool = False,
         if crate_type:
             command.extend(['--crate-type', crate_type])
         proc = run_process(command, cwd=Path(tmp), timeout=20.0, memory_mb=4096, output_limit=65536)
-        if proc.get('status') != 'ok' or proc.get('returncode', 0) == 0:
+        if proc.get('timed_out') or proc.get('returncode', 0) == 0:
             return
         output = (proc.get('stderr', '') + '\n' + proc.get('stdout', '')).strip()
         if not _UNSUPPORTED.search(output):

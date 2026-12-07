@@ -22,6 +22,7 @@ class ConfigError(ValueError):
 class RunConfig:
     backend: str = 'deepseek'
     deepseek_model: str = 'deepseek-flash'
+    dmx_model: str = 'claude-sonnet-4-6'
     kimi_model: str = 'kimi-k3'
     thinking: str = 'enabled'
     reasoning_effort: str = 'high'
@@ -41,6 +42,7 @@ class RunConfig:
     refine_enabled: bool = True
     refine_iterations: int = 1
     stage_thinking: bool = False
+    stage_models: tuple[tuple[str, str], ...] = ()
 
 
 _ACTIVE_CONFIG: ContextVar[Optional[RunConfig]] = ContextVar('carina_b_run_config', default=None)
@@ -68,7 +70,7 @@ _FIELDS = {
     'agent1': {'round2_enabled': 'req_round2_enabled'},
     'llm': {
         'backend': 'backend', 'deepseek_model': 'deepseek_model',
-        'kimi_model': 'kimi_model', 'thinking': 'thinking',
+        'dmx_model': 'dmx_model', 'kimi_model': 'kimi_model', 'thinking': 'thinking',
         'reasoning_effort': 'reasoning_effort', 'stage_thinking': 'stage_thinking',
         'max_tokens': 'max_tokens', 'timeout': 'llm_timeout', 'retries': 'llm_retries',
         'reuse_cache': 'reuse_cache',
@@ -132,8 +134,19 @@ def load_config(path: Optional[Path] = None) -> RunConfig:
         raise ConfigError(f'{path}: [{section}] {option} {explanation}')
 
     for section in parser.sections():
+        if section == 'stage_models':
+            routes = []
+            for option, raw in parser.items(section):
+                stage_key = option.strip()
+                if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}', stage_key) or re.match(r'(?:sk[-_]|gh[pousr]_|github_pat_|AKIA)', stage_key, re.I):
+                    raise ConfigError(f'{path}: [stage_models] 阶段名格式无效：{_field_name(option)}')
+                model_spec = raw.strip()
+                if model_spec:
+                    routes.append((stage_key, model_spec))
+            values['stage_models'] = tuple(routes)
+            continue
         if section not in _FIELDS:
-            raise ConfigError(f'{path}: 未知分组 [{_field_name(section)}]；可用分组为 llm、agent1、repair、verus、endpoints')
+            raise ConfigError(f'{path}: 未知分组 [{_field_name(section)}]；可用分组为 llm、stage_models、agent1、repair、verus、endpoints')
         options = _FIELDS[section]
         for option, raw in parser.items(section):
             if option not in options:
@@ -144,15 +157,17 @@ def load_config(path: Optional[Path] = None) -> RunConfig:
             if field in {'backend', 'thinking', 'reasoning_effort'}:
                 value = value.lower()
                 allowed = {
-                    'backend': ('deepseek', 'dmx-deepseek', 'kimi'),
+                    'backend': ('deepseek', 'dmx-deepseek', 'dmx', 'kimi'),
                     'thinking': ('enabled', 'disabled'),
                     'reasoning_effort': ('low', 'high', 'max'),
                 }[field]
                 if value not in allowed:
                     fail(section, option, '请选择 ' + '、'.join(allowed))
-            elif field in {'deepseek_model', 'kimi_model'}:
+            elif field in {'deepseek_model', 'dmx_model', 'kimi_model'}:
                 if not value:
-                    example = 'deepseek-flash' if field == 'deepseek_model' else 'kimi-k3'
+                    example = {'deepseek_model': 'deepseek-flash',
+                               'dmx_model': 'claude-sonnet-4-6',
+                               'kimi_model': 'kimi-k3'}[field]
                     fail(section, option, '不能为空，例如 ' + example)
             elif field in {'max_tokens', 'llm_retries', 'repair_iterations', 'cheat_iterations', 'refine_iterations'}:
                 try:

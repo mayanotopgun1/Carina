@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, Mapping
 
+from Carina_B.carina_b.drift_check import round1_spec_view
 from Carina_B.carina_b.llm import LLMError
 
 ROOT = Path(__file__).resolve().parent
@@ -104,6 +105,9 @@ def _select_functions(functions: Any, label: str) -> list:
             item["concept_mapping"] = copy.deepcopy(function["concept_mapping"])
         if "binding" in function:
             item["binding"] = copy.deepcopy(function["binding"])
+        for field in ("goals", "annotations"):
+            if isinstance(function.get(field), list):
+                item[field] = copy.deepcopy(function[field])
         selected.append(item)
     return selected
 
@@ -125,6 +129,12 @@ def _payload(materials: Mapping[str, Any]) -> Dict[str, Any]:
         "requirement": req.strip(),
         "functions": _select_functions(baseline.get("functions"), "baseline"),
     }
+    original = baseline.get("original_requirement")
+    if isinstance(original, str) and original.strip():
+        out_baseline["original_requirement"] = original.strip()
+    round1 = round1_spec_view(baseline.get("round1_spec"))
+    if round1:
+        out_baseline["round1_spec"] = copy.deepcopy(round1)
     if isinstance(baseline.get("output_model"), str) and baseline["output_model"].strip():
         out_baseline["output_model"] = baseline["output_model"]
     out_final: Dict[str, Any] = {

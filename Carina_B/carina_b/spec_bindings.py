@@ -1,9 +1,4 @@
-"""Bind requirement-only specification templates without rewriting their goals.
-
-Round1 owns the mathematical definitions and verification text. Round2 supplies
-expressions and registered proof locations only. Rendering below changes the
-explicit ``{{symbol}}`` slots, never the surrounding formula or helper source.
-"""
+"""Render and track the Round2 changes to a requirement-derived skeleton."""
 from __future__ import annotations
 
 import copy
@@ -13,13 +8,14 @@ from typing import Any, Dict, Mapping, Set
 from .contract_goals import assemble_contract, contract_goals
 from .inventory import SourceError, mask_source, spec_namespace
 from .proof_annotations import apply_annotations, strip_annotations, validate_annotations
-from .verifier import _reject_trusted, validate_function_attributes
+from .verifier import _reject_trusted, validate_function_attributes, validate_spec_definitions
 
 
 _SYMBOL = r'[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)?'
 _SLOT = re.compile(r'\{\{\s*(' + _SYMBOL + r')\s*\}\}')
 _PAIRS = {'(': ')', '[': ']', '{': '}'}
 _LOOP_CLAUSE = re.compile(r'(?:invariant_except_break|invariant|decreases)\b')
+_CONTRACT_ITEMS = re.compile(r'\b(?:fn|mod|use|impl|struct|enum|trait|const|static|extern|proof|exec)\b')
 
 
 def _slots(text: str) -> list:
@@ -108,13 +104,98 @@ def required_symbols(first: Mapping[str, Any]) -> Set[str]:
 
 
 def specification_goals(first: Mapping[str, Any]) -> list:
-    """List the fixed targets Round2 may map or classify outside its scope."""
+    """List the original targets used to track binding and rewrites."""
     validate_abstract_spec(first)
     goals = [dict(item) for item in contract_goals(first['contract'])]
     goals.extend({'id': 'annotation:' + str(index), 'kind': item['kind'],
                   'text': item['text'], 'description': item['description']}
                  for index, item in enumerate(first.get('annotations', [])))
     return goals
+
+
+def _rewrite_texts(response: Mapping[str, Any]) -> Dict[str, str]:
+    return {item['target']: item['text'] for item in response.get('rewrites', [])}
+
+
+def revised_contract_goals(first: Mapping[str, Any], response: Mapping[str, Any]) -> list:
+    """Use original goal IDs with the proposed text when checking bindings."""
+    rewrites = _rewrite_texts(response)
+    goals = [{**goal, 'text': rewrites.get(goal['id'], goal['text'])}
+             for goal in contract_goals(first['contract'])]
+    if 'decreases' in response:
+        goals.append({'id': 'contract.decreases', 'kind': 'decreases', 'text': response['decreases']})
+    return goals
+
+
+def _validate_contract_rewrite(text: str, kind: str) -> None:
+    _reject_trusted(text)
+    clean = mask_source(text).strip()
+    if not clean or _CONTRACT_ITEMS.search(clean):
+        raise ValueError('合约改写需要非空条件，不能插入源码项')
+    _slots(text)
+    if kind == 'contract':
+        if not re.match(r'(?:requires|ensures|recommends|decreases|returns|opens_invariants|no_unwind)\b', clean):
+            raise ValueError('完整合约改写需要从合约条款开始')
+        return
+    parsed = contract_goals('requires\n' + text)
+    if (len(parsed) != 1 or parsed[0]['kind'] != 'requires'
+            or mask_source(parsed[0]['text']).strip() != clean.rstrip(',').rstrip()):
+        raise ValueError('合约改写和 decreases 需要单条表达式，不带条款关键字')
+
+
+def _validate_round2_edits(value: Mapping[str, Any], goals: list, sites: list) -> Set[str]:
+    """Validate editable fragments and return the abstract symbols they use."""
+    if 'spec' in value:
+        spec = value['spec']
+        if not isinstance(spec, str):
+            raise ValueError('spec 必须是文本')
+        if _slots(spec):
+            raise ValueError('数学定义使用自身形参，不含占位符')
+        validate_spec_definitions(spec)
+    if 'attributes' in value:
+        validate_function_attributes(value['attributes'])
+    rewrites = value.get('rewrites', [])
+    additions = value.get('annotations', [])
+    if not isinstance(rewrites, list) or not isinstance(additions, list):
+        raise ValueError('rewrites 和 annotations 必须是数组')
+    targets = {goal['id']: goal['kind'] for goal in goals}
+    seen = set()
+    templates, proof_sites = [], []
+    for item in rewrites:
+        if (not isinstance(item, Mapping) or set(item) != {'target', 'text'}
+                or not isinstance(item['target'], str) or item['target'] not in targets
+                or item['target'] in seen or not isinstance(item['text'], str)
+                or not item['text'].strip()):
+            raise ValueError('rewrites 每项需要唯一的原验证目标 target 和非空 text')
+        target, text = item['target'], item['text']
+        seen.add(target)
+        kind = targets[target]
+        if kind in {'proof', 'invariant'}:
+            templates.append({'site': target, 'kind': kind, 'text': text})
+            proof_sites.append({'id': target, 'kind': kind})
+        else:
+            _validate_contract_rewrite(text, kind)
+    for item in additions:
+        if (not isinstance(item, Mapping) or set(item) != {'site', 'kind', 'text'}
+                or not isinstance(item['text'], str) or not item['text'].strip()):
+            raise ValueError('附加 annotations 每项需要 site、kind 和非空 text')
+    for annotations, positions in ((templates, proof_sites), (additions, sites)):
+        abstract = [{**item, 'text': _render(item['text'], {}, '_carina_abstract_spec', abstract=True)}
+                    for item in annotations]
+        validate_annotations({'reason': 'Validate Round2 proof fragments.', 'annotations': abstract}, positions)
+    rewritten = _rewrite_texts(value)
+    texts = [rewritten.get(goal['id'], goal['text']) for goal in goals]
+    texts.extend(item['text'] for item in additions)
+    if 'decreases' in value:
+        measure = value['decreases']
+        if not isinstance(measure, str):
+            raise ValueError('decreases 必须是文本')
+        _validate_contract_rewrite(measure, 'decreases')
+        if any(goal['kind'] == 'contract' and re.search(r'\bdecreases\b',
+               mask_source(rewritten.get(goal['id'], goal['text']))) for goal in goals):
+            raise ValueError('已有 decreases 条款，请直接改写对应的完整合约')
+        texts.append(measure)
+    return {slot.group(1) for text in texts for slot in _slots(text)} - {'spec'}
 
 
 def _validate_expression(expression: str) -> None:
@@ -146,12 +227,12 @@ def _validate_expression(expression: str) -> None:
 
 def validate_binding_response(value: Mapping[str, Any], first: Mapping[str, Any],
                               sites: list) -> None:
-    """Round2 can fill symbols and select sites, not return replacement goals."""
-    symbols = required_symbols(first)
+    """Check edits, symbol mappings and registered proof positions."""
     required = {'bindings', 'locations'}
+    optional = {'excluded', 'rewrites', 'spec', 'attributes', 'annotations', 'decreases'}
     if (not isinstance(value, Mapping) or not required <= set(value)
-            or set(value) - required - {'excluded'}):
-        raise ValueError('Round2 仅返回 bindings、locations 和可选的 excluded')
+            or set(value) - required - optional):
+        raise ValueError('Round2 仅返回 bindings、locations 及允许的规约和证明字段')
     if not isinstance(value['bindings'], list) or not isinstance(value['locations'], list):
         raise ValueError('bindings 和 locations 必须是数组')
     if not isinstance(sites, list):
@@ -162,18 +243,31 @@ def validate_binding_response(value: Mapping[str, Any], first: Mapping[str, Any]
                 or site.get('kind') not in {'proof', 'invariant'} or site['id'] in known_sites):
             raise ValueError('本地定位点需要唯一 id 和注解 kind')
         known_sites[site['id']] = site['kind']
+    goals = specification_goals(first)
+    symbols = _validate_round2_edits(value, goals, sites)
+    declared = {symbol for item in first['concept_mapping'] for symbol in item['spec_symbols']}
+    if symbols - declared:
+        raise ValueError('规约改写使用了未定义的占位符：' + ', '.join(sorted(symbols - declared)))
+    allowed_symbols = symbols | (_all_slots(first) - {'spec'})
     seen = set()
     for item in value['bindings']:
         if not isinstance(item, Mapping) or set(item) != {'symbol', 'expression'}:
             raise ValueError('bindings 每项包含 symbol 和 expression')
         symbol = item['symbol']
-        if not isinstance(symbol, str) or symbol not in symbols or symbol in seen:
+        if not isinstance(symbol, str) or symbol not in allowed_symbols or symbol in seen:
             raise ValueError('未知或重复的绑定符号：' + str(symbol))
         seen.add(symbol)
         if item['expression'] is not None:
             _validate_expression(item['expression'])
-    if seen != symbols:
+    if symbols - seen:
         raise ValueError('尚未返回符号对应：' + ', '.join(sorted(symbols - seen)))
+    bindings = {item['symbol']: item['expression'] for item in value['bindings']}
+    extra_texts = [item['text'] for item in value.get('annotations', [])]
+    if 'decreases' in value:
+        extra_texts.append(value['decreases'])
+    for text in extra_texts:
+        if missing := _missing(text, bindings):
+            raise ValueError('新增的证明或 decreases 仍有未绑定的符号：' + ', '.join(missing))
     annotations = first.get('annotations', [])
     seen_locations = set()
     for item in value['locations']:
@@ -191,7 +285,7 @@ def validate_binding_response(value: Mapping[str, Any], first: Mapping[str, Any]
     excluded = value.get('excluded', [])
     if not isinstance(excluded, list):
         raise ValueError('excluded 必须是数组')
-    known_goals = {item['id'] for item in specification_goals(first)}
+    known_goals = {item['id'] for item in goals}
     seen_excluded = set()
     for item in excluded:
         if (not isinstance(item, Mapping) or set(item) != {'target', 'reason'}
@@ -200,6 +294,8 @@ def validate_binding_response(value: Mapping[str, Any], first: Mapping[str, Any]
                 or not isinstance(item['reason'], str) or not item['reason'].strip()):
             raise ValueError('excluded 每项需要唯一的验证目标 target 和具体的范围排除原因 reason')
         seen_excluded.add(item['target'])
+    if seen_excluded & _rewrite_texts(value).keys():
+        raise ValueError('同一个验证目标不能同时改写和排除')
 
 
 def _render(text: str, bindings: Mapping[str, Any], namespace: str,
@@ -280,49 +376,58 @@ def _merge_loop_annotations(texts: list) -> str:
 
 def bind_specification(first: Mapping[str, Any], response: Mapping[str, Any],
                        name: str, sites: list) -> Dict[str, Any]:
-    """Render only declared slots, retaining every unresolved verification goal."""
+    """Apply Round2 edits while retaining the original goal text and coverage."""
     validate_binding_response(response, first, sites)
     if not isinstance(name, str) or not re.fullmatch(r'(?:r#)?[A-Za-z_]\w*', name):
         raise ValueError('目标函数名称必须是 Rust 标识符')
     bindings = {item['symbol']: item['expression'] for item in response['bindings']}
     namespace = spec_namespace(name)
     exclusions = {item['target']: item['reason'] for item in response.get('excluded', [])}
+    rewrites = _rewrite_texts(response)
     unbound, excluded, goals, bound_contract = [], [], [], []
     contract_parts = contract_goals(first['contract'])
     for item in contract_parts:
         identifier, kind, template = item['id'], item['kind'], item['text']
         record = {'target': identifier, 'kind': kind, 'template': template}
+        text = rewrites.get(identifier, template)
+        if text != template:
+            record['rewritten_template'] = text
         if identifier in exclusions:
             omission = {**record, 'reason': exclusions[identifier]}
             excluded.append(omission)
             goals.append({**omission, 'status': 'outside_scope'})
             continue
-        missing = _missing(template, bindings)
+        missing = _missing(text, bindings)
         if missing:
             pending = {**record, 'symbols': missing}
             unbound.append(pending)
             goals.append({**pending, 'status': 'unbound'})
         else:
             goals.append({**record, 'status': 'bound'})
-            bound_contract.append({**item, 'text': _render(template, bindings, namespace)})
-    # Keep unchanged templates byte-for-byte when all targets are applicable
-    # and bound. Partial scope needs only a structural regrouping of clauses.
-    if len(bound_contract) == len(contract_parts):
+            bound_contract.append({**item, 'text': _render(text, bindings, namespace)})
+    # Preserve binding-only outputs. Reassemble changed clauses by kind.
+    if len(bound_contract) == len(contract_parts) and not any(item['id'] in rewrites for item in contract_parts):
         contract = _render(first['contract'], bindings, namespace)
     else:
         contract = assemble_contract(bound_contract)
+    if 'decreases' in response:
+        measure = _render(response['decreases'], bindings, namespace)
+        contract = (contract.rstrip() + '\n' if contract.strip() else '') + 'decreases ' + measure
     selected = {item['annotation']: item['site'] for item in response['locations']}
     concrete = []
     for index, item in enumerate(first.get('annotations', [])):
         identifier = 'annotation:' + str(index)
         record = {'target': identifier, 'kind': item['kind'], 'template': item['text'],
                   'annotation': index, 'description': item['description']}
+        text = rewrites.get(identifier, item['text'])
+        if text != item['text']:
+            record['rewritten_template'] = text
         if identifier in exclusions:
             omission = {**record, 'reason': exclusions[identifier]}
             excluded.append(omission)
             goals.append({**omission, 'status': 'outside_scope'})
             continue
-        missing = _missing(item['text'], bindings)
+        missing = _missing(text, bindings)
         site = selected[index]
         if missing or site is None:
             pending = {**record, 'site': site, 'symbols': missing}
@@ -331,9 +436,10 @@ def bind_specification(first: Mapping[str, Any], response: Mapping[str, Any],
         else:
             goals.append({**record, 'site': site, 'status': 'bound'})
             concrete.append({'site': site, 'kind': item['kind'],
-                             'text': _render(item['text'], bindings, namespace)})
-    # Multiple abstract proof obligations may intentionally share one insertion
-    # point. Concatenating immutable texts retains all of them in source order.
+                             'text': _render(text, bindings, namespace)})
+    concrete.extend({**item, 'text': _render(item['text'], bindings, namespace)}
+                    for item in response.get('annotations', []))
+    # Keep multiple proof fragments at the same registered location in order.
     combined = {}
     for item in concrete:
         if item['site'] in combined:
@@ -348,8 +454,8 @@ def bind_specification(first: Mapping[str, Any], response: Mapping[str, Any],
         concrete.append(item)
     validate_annotations({'reason': 'Validate locally substituted proof templates.',
                           'annotations': concrete}, sites)
-    return {'name': name, 'spec': first['spec'], 'contract': contract,
-            'attributes': copy.deepcopy(first.get('attributes', [])),
+    return {'name': name, 'spec': response.get('spec', first['spec']), 'contract': contract,
+            'attributes': copy.deepcopy(response.get('attributes', first.get('attributes', []))),
             'concept_mapping': copy.deepcopy(first['concept_mapping']),
             'binding': copy.deepcopy(dict(response)), 'annotations': concrete,
             'goals': goals, 'excluded': excluded, 'unbound': unbound}

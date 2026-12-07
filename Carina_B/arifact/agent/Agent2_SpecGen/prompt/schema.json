@@ -6,6 +6,37 @@
     "locations"
   ],
   "properties": {
+    "rewrites": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["target", "text"],
+        "properties": {
+          "target": {"type": "string", "minLength": 1},
+          "text": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "spec": {"type": "string"},
+    "attributes": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "annotations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["site", "kind", "text"],
+        "properties": {
+          "site": {"type": "string", "minLength": 1},
+          "kind": {"type": "string", "enum": ["proof", "invariant"]},
+          "text": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "decreases": {"type": "string", "minLength": 1},
     "excluded": {
       "type": "array",
       "items": {

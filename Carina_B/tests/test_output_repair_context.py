@@ -16,7 +16,7 @@ class CapturingClient:
         answer = ({'kind': 'proof_completion'} if stage == 'agent3-diagnose' else
                   {'reason': 'Captured local fixture.', 'annotations': []}
                   if stage == 'agent3-repair-PS3' else
-                  {'functions': [], 'annotations': []} if stage == 'agent3-repair-EX1' else
+                  {'functions': []} if stage == 'agent3-repair-EX1' else
                   {'reason': 'Captured local fixture.', 'functions': []})
         validator(answer)
         return answer

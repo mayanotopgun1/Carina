@@ -34,11 +34,10 @@ from Carina_B.arifact.agent.Agent7_Refine.agent import (
 )
 from Carina_B.arifact.agent.Agent3_ProofRepair.agent import validate_cheat_repair
 
-from .drift_check import _baseline_req_path, _initial_spec_path, render_drift_markdown
-from .ex1_proofs import apply_proof_updates, proof_context, restore_owned_proofs
+from .body_guard import extract_function_bodies, replace_and_verify_bodies
+from .drift_check import _baseline_req_path, _initial_spec_path, baseline_evidence, render_drift_markdown
 from .inventory import SourceError, inspect_source, mask_source
 from .output_support import materialize_output_support
-from .proof_annotations import strip_annotations
 from .repair import merge_syntax_repair
 from .repair_context import CONTEXT_RESOURCES
 from .req_translation import translation_input
@@ -195,7 +194,7 @@ def run_refinement(
     exec_data = read_json(out / 'agent6/execution.json')
     initial_spec_path = _initial_spec_path(out)
 
-    baseline_view = translation_input(initial_spec_path, raw_program_code, out)
+    baseline_view = translation_input(initial_spec_path, raw_program_code, out, include_goal_evidence=True)
     proved_view = translation_input(proved_spec_path, raw_program_code, out)
 
     inspected = inspect_source(raw_program_code)
@@ -289,6 +288,25 @@ def run_refinement(
     current_source = proved_unit_path.read_text(encoding='utf-8')
     current_spec = read_json(proved_spec_path)
     functions = [group['name'] for group in current_spec.get('functions', [])]
+    try:
+        clean_base = compose_verus(verification_base_code, current_spec, exclude_main=exclude_main)
+        base_bodies = extract_function_bodies(clean_base, functions)
+    except (SourceError, ValueError, KeyError, TypeError) as exc:
+        return finish({
+            'sample_id': sample_id,
+            'status': 'unresolved',
+            'triggered': True,
+            'reason': f'无法建立规约收紧基线：{exc}',
+            'plan': {
+                'diagnosis': plan['diagnosis'],
+                'summary': plan['summary'],
+                'tighten_guidance': plan['tighten_guidance'],
+            },
+        })
+    try:
+        current_bodies = extract_function_bodies(current_source, functions)
+    except SourceError:
+        current_bodies = dict(base_bodies)
     feedback_log = (
         '当前锚点源码已通过 Verus 验证，但存在以下需求偏移亟待收紧消除：\n'
         + drift_data.get('summary', '')
@@ -310,11 +328,6 @@ def run_refinement(
         round_dir.mkdir(parents=True, exist_ok=True)
         logger.info('[Agent7 双向夹逼] Step 2：锚点规约收紧 第 %d/%d 轮', iteration, max_iterations)
 
-        try:
-            sites, annotations = proof_context(current_source, functions)
-        except SourceError:
-            sites, annotations = [], []
-
         decision = ckpt(
             round_dir / 'tighten_decision.json',
             {
@@ -323,8 +336,6 @@ def run_refinement(
                 'functions': functions,
                 'specification': current_spec,
                 'alignment_target': alignment_target,
-                'sites': sites,
-                'annotations': annotations,
                 'iteration': iteration,
                 'llm': stage_identity(client, 'agent7-tighten'),
             },
@@ -332,35 +343,31 @@ def run_refinement(
                 current_source, feedback_log, functions,
                 f'{sample_id}__tighten_{iteration}',
                 current_spec, alignment_target,
-                sites=sites, annotations=annotations,
+                base_bodies=base_bodies,
             ),
             [PROMPT_TIGHTEN, SCHEMA_TIGHTEN, *CONTEXT_RESOURCES],
         )
-        validate_cheat_repair(decision, functions, sites)
+        validate_cheat_repair(decision, functions, base_bodies=base_bodies)
 
-        tightened_spec = merge_syntax_repair(current_spec, {
-            'reason': 'Apply Agent7 tightened specification.',
-            'functions': decision['functions'],
-        })
+        spec_patches = [
+            {k: v for k, v in fn.items() if k in {'name', 'spec', 'contract', 'attributes'}}
+            for fn in decision['functions']
+            if any(k in fn for k in ('spec', 'contract', 'attributes'))
+        ]
+        round_body_patches = {
+            fn['name']: fn['body'] for fn in decision['functions'] if 'body' in fn
+        }
+        tightened_spec = (
+            merge_syntax_repair(current_spec, {
+                'reason': 'Apply Agent7 tightened specification.',
+                'functions': spec_patches,
+            })
+            if spec_patches else copy.deepcopy(current_spec)
+        )
+        next_bodies = {**current_bodies, **round_body_patches}
         try:
-            merged = strip_annotations(current_source)
-            if tightened_spec != current_spec:
-                merged = merge_verification_source(
-                    compose_verus(verification_base_code, current_spec, exclude_main=exclude_main),
-                    merged,
-                    compose_verus(verification_base_code, tightened_spec, exclude_main=exclude_main),
-                )
-            restored = restore_owned_proofs(current_source, merged)
-            tightened_source = (
-                apply_proof_updates(restored, decision['annotations'], functions)
-                if decision['annotations'] else restored
-            )
-            try:
-                _s, new_annotations = proof_context(tightened_source, functions)
-            except SourceError:
-                if decision['annotations']:
-                    raise
-                new_annotations = []
+            fresh_base = compose_verus(verification_base_code, tightened_spec, exclude_main=exclude_main)
+            tightened_source = replace_and_verify_bodies(fresh_base, next_bodies, functions)
         except (RepairConflict, SourceError, ValueError) as exc:
             last_reason = f'收紧补丁无法安全合成：{exc}'
             logger.info('[Agent7 双向夹逼] %s', last_reason)
@@ -370,19 +377,12 @@ def run_refinement(
             last_reason = 'Agent7 未对锚点规约作出实质收紧修改。'
             break
 
-        for group in tightened_spec.get('functions', []):
-            if 'binding' in group:
-                group['annotations'] = [
-                    item for item in new_annotations
-                    if item['site'].startswith(group['name'] + '.')
-                ]
         unit_path = round_dir / 'verification.rs'
         source_bytes = tightened_source.encode('utf-8')
         materialize_output_support(unit_path, tightened_source)
         unit_path.write_bytes(source_bytes)
         spec_out_path = round_dir / 'spec.json'
         write_json(spec_out_path, tightened_spec)
-        write_json(round_dir / 'annotations.json', {'annotations': new_annotations})
 
         verified = classify_verification(verifier.verify(unit_path, round_dir))
         verified['input_sha256'] = hashlib.sha256(source_bytes).hexdigest()
@@ -397,6 +397,7 @@ def run_refinement(
         last_verif_status = verified.get('status')
         current_source = tightened_source
         current_spec = tightened_spec
+        current_bodies = next_bodies
 
         if last_verif_status != 'proved' or not verified.get('contracted_functions'):
             log_file = round_dir / 'verification.log'
@@ -416,10 +417,11 @@ def run_refinement(
             'baseline': {
                 'requirement': str(req_data.get('requirement', '')).strip(),
                 **baseline_view,
+                **baseline_evidence(out, req_data),
             },
             'final': {
                 'translated_requirement': recheck_req['requirement'].strip(),
-                **trans_payload,
+                **translation_input(spec_out_path, raw_program_code, out, include_goal_evidence=True),
             },
         }
         recheck_drift = ckpt(

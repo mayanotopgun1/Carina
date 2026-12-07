@@ -219,8 +219,7 @@ class VerdictTaxonomyTests(unittest.TestCase):
                 def complete_json(self, stage, fid, sys_p, payload, validator, schema):
                     stages_called.append(stage)
                     idx = len(stages_called)
-                    ans = {'functions': [{'name': 'solve', 'contract': f'ensures result >= {idx},'}],
-                           'annotations': []}
+                    ans = {'functions': [{'name': 'solve', 'contract': f'ensures result >= {idx},'}]}
                     validator(ans)
                     return ans
 
@@ -376,7 +375,6 @@ class RefinementOrchestrationTests(unittest.TestCase):
                         'name': 'solve',
                         'contract': 'requires 0 <= x && x <= 100,\nensures result as int == _carina_spec_solve::expected(x as int),',
                     }],
-                    'annotations': [],
                 }
             else:
                 raise AssertionError('Should not invoke recheck when Verus is unproved: ' + stage)
@@ -415,7 +413,6 @@ class RefinementOrchestrationTests(unittest.TestCase):
                         'name': 'solve',
                         'contract': 'requires 0 <= x && x <= 100,\nensures result as int == _carina_spec_solve::expected(x as int),',
                     }],
-                    'annotations': [],
                 }
             elif stage == 'agent4-req-trans':
                 ans = {'requirement': '1. 输入整数 x 满足 0 <= x <= 100。\n2. 返回 x + 1。'}

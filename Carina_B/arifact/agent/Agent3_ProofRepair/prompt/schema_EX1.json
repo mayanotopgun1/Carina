@@ -1,7 +1,7 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["functions", "annotations"],
+  "required": ["functions"],
   "properties": {
     "functions": {
       "type": "array",
@@ -16,20 +16,8 @@
           "attributes": {
             "type": "array",
             "items": {"type": "string", "minLength": 1}
-          }
-        }
-      }
-    },
-    "annotations": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["site", "kind", "text"],
-        "properties": {
-          "site": {"type": "string", "minLength": 1},
-          "kind": {"type": "string", "enum": ["invariant", "proof"]},
-          "text": {"type": "string"}
+          },
+          "body": {"type": "string", "minLength": 2}
         }
       }
     }

@@ -336,8 +336,7 @@ class ProofRepairAgentTests(unittest.TestCase):
             'attributes': [], 'judge_status': 'local-only',
         }]}
         original = copy.deepcopy(specification)
-        answer = {'annotations': [],
-                  'functions': [{'name': 'solve', 'contract': 'ensures result == x,'}]}
+        answer = {'functions': [{'name': 'solve', 'contract': 'ensures result == x,'}]}
         client = Mock()
 
         def respond(stage, local_id, prompt, payload, validator, schema):
@@ -345,7 +344,6 @@ class ProofRepairAgentTests(unittest.TestCase):
             self.assertEqual(local_id, 'local-case-id')
             self.assertEqual(payload, {
                 'source': source, 'verification_log': log, 'functions': ['solve'],
-                'sites': [], 'annotations': [],
                 'implementation': implementation,
                 'specification': {'functions': [{
                     'name': 'solve', 'spec': '', 'contract': 'ensures result == x + 1,',
@@ -355,14 +353,12 @@ class ProofRepairAgentTests(unittest.TestCase):
             self.assertNotIn('local-case-id', prompt)
             self.assertNotIn('correctness', str(payload))
             self.assertNotIn('judge_status', str(payload))
-            self.assertIn('在给定规约的基础上', prompt)
-            self.assertIn('沿用已有的功能概念和数学定义结构', prompt)
             self.assertIn('证明代码', prompt)
             self.assertNotIn('reason', prompt)
-            self.assertEqual(set(schema['required']), {'annotations', 'functions'})
+            self.assertEqual(set(schema['required']), {'functions'})
             fields = schema['properties']['functions']['items']
             self.assertFalse(fields['additionalProperties'])
-            self.assertEqual(set(fields['properties']), {'name', 'spec', 'contract', 'attributes'})
+            self.assertEqual(set(fields['properties']), {'name', 'spec', 'contract', 'attributes', 'body'})
             validator(answer)
             return answer
 
@@ -375,16 +371,17 @@ class ProofRepairAgentTests(unittest.TestCase):
         client.complete_json.assert_called_once()
 
     def test_cheat_repair_accepts_specification_changes_and_empty_decision(self):
-        validate_cheat_repair({'annotations': [], 'functions': [{
+        validate_cheat_repair({'functions': [{
             'name': 'f', 'contract': 'requires x == 0, ensures result == 0,',
             'spec': '', 'attributes': ['#[verifier::nonlinear]'],
-        }]}, ['f'])
-        validate_cheat_repair({'annotations': [], 'functions': []}, ['f'])
+            'body': '{ proof { assert(x == 0); } x }',
+        }]}, ['f'], base_bodies={'f': '{ x }'})
+        validate_cheat_repair({'functions': []}, ['f'])
 
     def test_cheat_response_cannot_replace_implementation_or_signature(self):
-        for field in ('source', 'body', 'signature', 'implementation'):
+        for field in ('source', 'signature', 'implementation'):
             with self.subTest(field=field):
-                answer = {'annotations': [], 'functions': [{'name': 'f', field: 'fn f() {}'}]}
+                answer = {'functions': [{'name': 'f', field: 'fn f() {}'}]}
                 client = Mock()
                 client.complete_json.return_value = answer
                 with self.assertRaises(ValueError):
@@ -392,9 +389,14 @@ class ProofRepairAgentTests(unittest.TestCase):
                         'fn f() {}', 'proof failed', ['f'], 'id',
                         {'functions': [{'name': 'f', 'spec': '', 'contract': '', 'attributes': []}]},
                         'fn f() {}')
-        for answer in ({'annotations': [], 'functions': [], 'source': 'replacement source'},
-                       {'annotations': [], 'functions': [{'name': 'other', 'contract': ''}]},
-                       {'annotations': [], 'functions': [{'name': 'f'}]}):
+        # body field cannot modify executable implementation or include a signature
+        for bad_body in ('fn f() {}', '{ x + 1 }'):
+            with self.subTest(bad_body=bad_body), self.assertRaises(SourceError):
+                validate_cheat_repair({'functions': [{'name': 'f', 'body': bad_body}]},
+                                      ['f'], base_bodies={'f': '{ x }'})
+        for answer in ({'functions': [], 'source': 'replacement source'},
+                       {'functions': [{'name': 'other', 'contract': ''}]},
+                       {'functions': [{'name': 'f'}]}):
             with self.subTest(answer=answer), self.assertRaises(ValueError):
                 validate_cheat_repair(answer, ['f'])
 
@@ -402,7 +404,7 @@ class ProofRepairAgentTests(unittest.TestCase):
         for attribute in ('#[verifier::external_body]', '#[cfg(false)]',
                           '#[verifier::nonlinear]\nfn replacement() {}'):
             with self.subTest(attribute=attribute), self.assertRaises(SourceError):
-                validate_cheat_repair({'annotations': [], 'functions': [{
+                validate_cheat_repair({'functions': [{
                     'name': 'f', 'attributes': [attribute],
                 }]}, ['f'])
 
@@ -419,12 +421,12 @@ class ProofRepairAgentTests(unittest.TestCase):
             cases.append(('contract', 'ensures true, ' + keyword + ' injected'))
         for field, text in cases:
             with self.subTest(field=field, text=text), self.assertRaises(SourceError):
-                validate_cheat_repair({'annotations': [], 'functions': [{
+                validate_cheat_repair({'functions': [{
                     'name': 'f', field: text,
                 }]}, ['f'])
 
     def test_cheat_patch_accepts_balanced_quantifiers_math_functions_and_literals(self):
-        validate_cheat_repair({'annotations': [], 'functions': [{
+        validate_cheat_repair({'functions': [{
             'name': 'f',
             'spec': ('pub open spec fn all_nonnegative(xs: Seq<int>) -> bool {\n'
                      '    forall|i: int| 0 <= i < xs.len() ==> #[trigger] xs[i] >= 0\n'
@@ -445,50 +447,39 @@ class ProofRepairAgentTests(unittest.TestCase):
                     'fn f() {}', 'proof failed', ['f'], 'id', specification, implementation)
         client.complete_json.assert_not_called()
 
-    def test_cheat_request_includes_current_proofs_and_public_sites_without_a_reason(self):
+    def test_cheat_request_accepts_direct_annotated_body_without_sites(self):
         source = 'fn solve(n: u32) -> u32 { n }'
         specification = {'functions': [{'name': 'solve', 'spec': '',
                                        'contract': 'ensures result == n,', 'attributes': []}]}
-        sites = self.proof_sites()
-        sites[0]['_offset'] = 42
-        existing = [{'site': 'solve.loop1', 'kind': 'invariant', 'text': 'invariant i <= n,'}]
-        before_sites, before_existing = copy.deepcopy(sites), copy.deepcopy(existing)
-        answer = {'functions': [], 'annotations': [
-            {'site': 'solve.entry', 'kind': 'proof', 'text': 'assert(n >= 0);'}]}
+        answer = {'functions': [{'name': 'solve', 'body': '{ assert(n >= 0); n }'}]}
         client = Mock()
         client.complete_json.return_value = answer
         actual = ProofRepairAgent(client).situation3(
-            source, 'current log', ['solve'], 'id', specification, source,
-            sites=sites, annotations=existing)
+            source, 'current log', ['solve'], 'id', specification, source)
         self.assertEqual(actual, answer)
         payload = client.complete_json.call_args.args[3]
-        self.assertEqual(payload['sites'], self.proof_sites())
-        self.assertEqual(payload['annotations'], existing)
-        self.assertNotIn('_offset', str(payload))
-        self.assertEqual(set(client.complete_json.call_args.args[5]['required']),
-                         {'functions', 'annotations'})
-        self.assertEqual((sites, existing), (before_sites, before_existing))
+        self.assertNotIn('sites', payload)
+        self.assertNotIn('annotations', payload)
+        self.assertEqual(set(client.complete_json.call_args.args[5]['required']), {'functions'})
 
-    def test_cheat_response_requires_two_arrays_and_rejects_explanation_or_unknown_proof(self):
-        sites = self.proof_sites()
-        valid = {'site': 'solve.entry', 'kind': 'proof', 'text': 'assert(true);'}
-        for value in ({'functions': []}, {'annotations': []},
-                      {'functions': [], 'annotations': [], 'reason': 'Extra explanation.'},
-                      {'functions': [], 'annotations': [{**valid, 'site': 'missing'}]},
-                      {'functions': [], 'annotations': [valid, valid]},
-                      {'functions': [], 'annotations': [{**valid, 'kind': 'invariant'}]}):
+    def test_cheat_response_requires_functions_only_and_rejects_extra_fields(self):
+        for value in ({}, {'annotations': []},
+                      {'functions': [], 'reason': 'Extra explanation.'},
+                      {'functions': [], 'annotations': []}):
             with self.subTest(value=value), self.assertRaises(ValueError):
-                validate_cheat_repair(value, ['solve'], sites)
-        with self.assertRaises(ValueError):
-            validate_cheat_repair({'functions': [], 'annotations': [valid]}, ['solve'])
+                validate_cheat_repair(value, ['solve'])
 
     def test_cheat_proof_cannot_change_executable_state_or_control_flow(self):
-        for text in ('x = 0;', 'proof { x = 0; }', 'return 0;',
-                     'proof { if true { return; } }', 'proof { assume(false); }'):
-            with self.subTest(text=text), self.assertRaises(SourceError):
-                validate_cheat_repair({'functions': [], 'annotations': [
-                    {'site': 'solve.entry', 'kind': 'proof', 'text': text}]},
-                    ['solve'], self.proof_sites())
+        base = {'solve': '{ let mut x = 1; x }'}
+        for bad_body in (
+            '{ let mut x = 1; x = 0; x }',
+            '{ let mut x = 1; return 0; x }',
+            '{ let mut x = 1; proof { assume(false); } x }',
+            '{ let mut x = 1; proof { admit(); } x }',
+        ):
+            with self.subTest(bad_body=bad_body), self.assertRaises(SourceError):
+                validate_cheat_repair({'functions': [{'name': 'solve', 'body': bad_body}]},
+                                      ['solve'], base_bodies=base)
 
     def proof_sites(self):
         return [

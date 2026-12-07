@@ -1,10 +1,12 @@
-"""The requirement round owns goals; the source round supplies bindings only."""
+"""The source round can edit Verus fragments while retaining the requirement goals."""
 import copy
 import unittest
 from unittest.mock import Mock
 
 from Carina_B.arifact.agent.Agent2_SpecGen.agent import SpecAgent, validate_spec
 from Carina_B.carina_b.llm import LLMError
+from Carina_B.carina_b.proof_annotations import strip_annotations
+from Carina_B.carina_b.spec_bindings import apply_initial_annotations
 from Carina_B.carina_b.verifier import compose_verus
 
 
@@ -104,14 +106,15 @@ class SpecAgentTests(unittest.TestCase):
             {'id': 'contract.ensures.0', 'kind': 'ensures',
              'text': '{{spec}}::identity({{input_value}}, {{returned_value}})'}])
         self.assertEqual(set(schema['required']), {'bindings', 'locations'})
-        for forbidden in ('contract', 'spec', 'concept_mapping', 'attributes', 'source'):
+        for optional in ('spec', 'attributes', 'rewrites', 'annotations', 'decreases'):
+            self.assertIn(optional, schema['properties'])
+        for forbidden in ('contract', 'concept_mapping', 'source'):
             self.assertNotIn(forbidden, schema['properties'])
 
-    def test_round2_cannot_return_replacement_contract_math_or_implementation(self):
+    def test_round2_rejects_wholesale_replacement_of_the_goal_list_or_implementation(self):
         for field, value in (
                 ('contract', 'requires false, ensures true,'),
-                ('spec', 'pub open spec fn weakened() -> bool { true }'),
-                ('concept_mapping', []), ('attributes', ['#[verifier::nonlinear]']),
+                ('concept_mapping', []), ('goals', []),
                 ('source', 'fn copy(actual: i32) -> i32 { 0 }')):
             first = self.first()
             client = Mock()
@@ -121,8 +124,56 @@ class SpecAgentTests(unittest.TestCase):
                                         first, 'fn copy(actual: i32) -> i32 { actual }')
             self.assertEqual(first, self.first())
 
+    def test_round2_repairs_verus_text_and_records_the_unchanged_round1_goals(self):
+        source = 'fn copy(actual: i32) -> i32 { actual }'
+        first = self.first()
+        first['contract'] = first['contract'].replace('{{spec}}::valid_input', 'valid_input')
+        first['annotations'] = [{
+            'kind': 'proof', 'text': 'assert({{input_value}} >= 0);',
+            'description': 'Check the nonnegative input.',
+        }]
+        original = copy.deepcopy(first)
+        response = self.bindings()
+        response.update(
+            spec=self.SPEC.replace('fn identity(', 'fn same_value('),
+            attributes=['#[verifier::nonlinear]'],
+            rewrites=[
+                {'target': 'contract.requires.0', 'text': '{{spec}}::valid_input({{input_value}})'},
+                {'target': 'contract.ensures.0', 'text': '{{spec}}::same_value({{input_value}}, {{returned_value}})'},
+                {'target': 'annotation:0', 'text': 'assert(0 <= {{input_value}});'},
+            ],
+            locations=[{'annotation': 0, 'site': 'copy.entry'}],
+            annotations=[{'site': 'copy.entry', 'kind': 'proof', 'text': 'assert(actual < 10);'}],
+        )
+        client, _calls = self.client(first=first, response=response)
+        result = SpecAgent(client).round2({'requirement': 'Return the input.'}, {'name': 'copy'}, first, source)
+
+        self.assertEqual(first, original)
+        self.assertEqual(result['spec'], response['spec'])
+        self.assertEqual(result['attributes'], response['attributes'])
+        self.assertEqual(result['binding'], response)
+        self.assertIn('_carina_spec_copy::valid_input((actual as int))', result['contract'])
+        self.assertIn('_carina_spec_copy::same_value((actual as int), (result as int))', result['contract'])
+        goals = {goal['target']: goal for goal in result['goals']}
+        self.assertEqual(set(goals), {'contract.requires.0', 'contract.ensures.0', 'annotation:0'})
+        self.assertEqual(goals['contract.requires.0']['template'], 'valid_input({{input_value}})')
+        self.assertEqual(goals['annotation:0']['template'], first['annotations'][0]['text'])
+        for rewrite in response['rewrites']:
+            self.assertEqual(goals[rewrite['target']]['rewritten_template'], rewrite['text'])
+            self.assertEqual(goals[rewrite['target']]['status'], 'bound')
+
+        specification = {'functions': [result]}
+        base = compose_verus(source, specification)
+        rendered = apply_initial_annotations(base, specification)
+        self.assertIn('{ actual }', base)
+        self.assertIn('assert(0 <= (actual as int));', rendered)
+        self.assertIn('assert(actual < 10);', rendered)
+        self.assertEqual(strip_annotations(rendered), base)
+
     def test_round2_request_mutation_cannot_change_frozen_contract_or_definitions(self):
         first = self.first()
+        first['concept_mapping'].append({'concept': 'Historical reserved module entry', 'spec_symbols': ['spec']})
+        original = copy.deepcopy(first)
         client = Mock()
 
         def complete(stage, sample_id, prompt, payload, validator, schema):
@@ -136,7 +187,7 @@ class SpecAgentTests(unittest.TestCase):
         client.complete_json.side_effect = complete
         result = SpecAgent(client).round2({'requirement': 'Return the input.'}, {'name': 'copy'},
                                          first, 'fn copy(actual: i32) -> i32 { actual }')
-        self.assertEqual(first, self.first())
+        self.assertEqual(first, original)
         self.assertEqual(result['name'], 'copy')
         self.assertEqual(result['spec'], self.SPEC)
         self.assertEqual(result['concept_mapping'], self.MAPPING)
@@ -144,9 +195,9 @@ class SpecAgentTests(unittest.TestCase):
         self.assertNotIn('ensures true', result['contract'])
         self.assertNotIn('false', result['contract'])
         result['concept_mapping'][0]['concept'] = 'Caller-local edit'
-        self.assertEqual(first, self.first())
+        self.assertEqual(first, original)
 
-    def test_round1_annotation_text_is_fixed_and_round2_selects_only_a_registered_position(self):
+    def test_round2_selects_a_registered_position_and_preserves_unchanged_proof_text(self):
         first = self.first()
         first['annotations'] = [{
             'kind': 'proof', 'text': 'assert({{input_value}} >= 0);',
@@ -239,7 +290,7 @@ class SpecAgentTests(unittest.TestCase):
         self.assertEqual(first['contract'], self.CONTRACT)
         self.assertNotIn('{{', result['contract'])
 
-    def test_round1_selects_proof_attributes_and_round2_cannot_change_them(self):
+    def test_round2_inherits_round1_proof_attributes_when_not_replaced(self):
         first = self.first()
         first['attributes'] = ['#[verifier::nonlinear]']
         client, _calls = self.client(first=first)

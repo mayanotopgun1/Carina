@@ -1,9 +1,4 @@
-"""Generate complete abstract specifications, then bind their symbols locally.
-
-The first request sees only requirements and owns mathematical definitions and
-verification goals. The second request supplies symbol bindings and insertion
-locations; the application substitutes those into the unchanged first result.
-"""
+"""Generate an abstract specification, then adapt it to each target function."""
 from __future__ import annotations
 
 import copy
@@ -17,7 +12,7 @@ from Carina_B.carina_b.llm import LLMError
 from Carina_B.carina_b.inventory import SourceError, inspect_source, spec_namespace, strip_comments
 from Carina_B.carina_b.proof_annotations import discover_sites
 from Carina_B.carina_b.spec_bindings import (
-    bind_specification, specification_goals, validate_abstract_spec, validate_binding_response,
+    bind_specification, required_symbols, specification_goals, validate_abstract_spec,
 )
 from Carina_B.carina_b.binding_scope import validate_contract_binding_scope
 from Carina_B.carina_b.verifier import validate_function_attributes
@@ -89,23 +84,25 @@ def _strip_reserved_spec_symbol_round1(value: Any) -> None:
     value["concept_mapping"] = cleaned
 
 
-def _strip_reserved_spec_symbol_round2(value: Any) -> None:
+def _normalize_round2(value: Any, first: Mapping[str, Any]) -> None:
     if not isinstance(value, dict) or not isinstance(value.get("bindings"), list):
         return
-    value["bindings"] = [
+    cleaned = [
         item for item in value["bindings"]
         if not (isinstance(item, dict) and item.get("symbol") == "spec")
     ]
+    seen = {
+        item["symbol"] for item in cleaned
+        if isinstance(item, dict) and isinstance(item.get("symbol"), str)
+    }
+    for sym in sorted(required_symbols(first) - seen):
+        cleaned.append({"symbol": sym, "expression": None})
+    value["bindings"] = cleaned
 
 
 def _validate_round1(value: Mapping[str, Any]) -> None:
     _strip_reserved_spec_symbol_round1(value)
     validate_abstract_spec(value)
-
-
-def _validate_round2(value: Mapping[str, Any], first: Mapping[str, Any], sites: list) -> None:
-    _strip_reserved_spec_symbol_round2(value)
-    validate_binding_response(value, first, sites)
 
 
 def _requirement(requirement: Mapping[str, Any]) -> str:
@@ -163,8 +160,8 @@ class SpecAgent:
     def round2(self, requirement: Mapping[str, Any], function: Mapping[str, Any],
                round1: Mapping[str, Any], code: str,
                output_trace: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
-        _validate_round1(round1)
         frozen = copy.deepcopy(dict(round1))
+        _validate_round1(frozen)
         target = _target(function, code)
         try:
             sites = discover_sites(code, [target['name']])
@@ -194,17 +191,17 @@ class SpecAgent:
         }
         if output_trace is not None:
             payload["output_trace"] = copy.deepcopy(dict(output_trace))
-        def validator(value):
-            _validate_round2(value, frozen, sites)
+        def apply_response(value):
+            _normalize_round2(value, frozen)
+            specification = bind_specification(frozen, value, target['name'], sites)
             validate_contract_binding_scope(value, frozen, code, target['name'])
+            validate_spec({key: data for key, data in specification.items() if key != 'name'})
+            return specification
         result = self.client.complete_json(
             "agent2-spec-round2", str(requirement.get("sample_id", "sample")) + "__" + target["name"],
-            _read(PROMPT2), payload, validator, json.loads(_read(SCHEMA2)),
+            _read(PROMPT2), payload, apply_response, json.loads(_read(SCHEMA2)),
         )
-        validator(result)
-        specification = bind_specification(frozen, result, target['name'], sites)
-        validate_spec({key: value for key, value in specification.items() if key != 'name'})
-        return specification
+        return apply_response(result)
 
     def run_function(self, requirement: Mapping[str, Any], function: Mapping[str, Any],
                      code: str) -> Dict[str, Any]:
