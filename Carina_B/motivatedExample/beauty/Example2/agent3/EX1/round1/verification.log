@@ -1,0 +1,39 @@
+error[E0603]: function `render_eq_int_to_bytes` is private
+   --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run10/agent3/EX1/round1/verification.rs:32:24
+    |
+ 32 |     _carina_spec_call::render_eq_int_to_bytes(i as int);
+    |                        ^^^^^^^^^^^^^^^^^^^^^^ private function
+    |
+note: the function `render_eq_int_to_bytes` is defined here
+   --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run10/agent3/EX1/round1/verification.rs:112:7
+    |
+112 |   proof fn render_eq_int_to_bytes(i: int)
+    |  _______^
+113 | |     requires i >= 1
+114 | |     ensures _carina_output::unsigned_decimal(i as nat) == int_to_bytes(i)
+115 | |     decreases i
+...   |
+121 | | }
+    | |_^
+
+error[E0603]: function `render_eq_int_to_bytes` is private
+   --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run10/agent3/EX1/round1/verification.rs:42:24
+    |
+ 42 |     _carina_spec_call::render_eq_int_to_bytes(i as int);
+    |                        ^^^^^^^^^^^^^^^^^^^^^^ private function
+    |
+note: the function `render_eq_int_to_bytes` is defined here
+   --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run10/agent3/EX1/round1/verification.rs:112:7
+    |
+112 |   proof fn render_eq_int_to_bytes(i: int)
+    |  _______^
+113 | |     requires i >= 1
+114 | |     ensures _carina_output::unsigned_decimal(i as nat) == int_to_bytes(i)
+115 | |     decreases i
+...   |
+121 | | }
+    | |_^
+
+error: aborting due to 2 previous errors
+
+For more information about this error, try `rustc --explain E0603`.

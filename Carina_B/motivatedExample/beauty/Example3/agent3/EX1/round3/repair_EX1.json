@@ -1,0 +1,8 @@
+{
+  "functions": [
+    {
+      "name": "pow",
+      "body": "{\n    if p == 0 {\n        1\n    } else if p % 2 == 1 {\n        proof {\n            let prev_spec = _carina_spec_pow::int_pow(v as int, (p - 1) as nat) % _carina_spec_pow::MOD();\n            assert(0 <= prev_spec < _carina_spec_pow::MOD());\n        }\n        v * pow(v, p - 1) % MOD \n    } else {\n        pow(v * v % MOD, p / 2)\n    }\n}"
+    }
+  ]
+}

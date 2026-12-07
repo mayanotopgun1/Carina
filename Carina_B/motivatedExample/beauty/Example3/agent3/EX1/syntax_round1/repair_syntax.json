@@ -1,0 +1,8 @@
+{
+  "functions": [
+    {
+      "name": "pow",
+      "contract": "requires\n    p >= 0,\nensures\n    (result as int) == _carina_spec_pow::int_pow(v as int, p as nat) % _carina_spec_pow::MOD(),\n    0 <= result < _carina_spec_pow::MOD(),\ndecreases p,"
+    }
+  ]
+}

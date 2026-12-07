@@ -1,0 +1,69 @@
+{
+  "unit": "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent2/verification.rs",
+  "log": "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent2/verification.log",
+  "proof_scope": "non_main_functions",
+  "program_proved": false,
+  "proven": null,
+  "counts": {
+    "verified": 0,
+    "proved": 0,
+    "errors": 0,
+    "total": 0
+  },
+  "status": "spec_error",
+  "reason": "Verus 检查输入时发现语法、类型或名称等错误，尚未取得有效的证明结论：error: recursive function must have a `decreases` clause",
+  "execution_status": "complete",
+  "verification_outcome": "inconclusive",
+  "command": [
+    "/data7/laix/allStudy/261207_Carina/Carina_B/.tools/verus",
+    "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent2/verification.rs"
+  ],
+  "returncode": 1,
+  "duration_seconds": 0.814365,
+  "input_sha256": "e146d1563ff62d1b323bb8eaf30001138f5e34e9717ed36dbeb30e71d401c483",
+  "input_modified": false,
+  "binding_coverage": {
+    "complete": true,
+    "all_goals_covered": true,
+    "scope": "selected_function_goals",
+    "bound": {
+      "contract.requires.0": [
+        "pow"
+      ],
+      "contract.ensures.0": [
+        "pow"
+      ],
+      "contract.ensures.1": [
+        "pow"
+      ]
+    },
+    "unbound": [],
+    "outside_scope": [],
+    "excluded": [],
+    "reason": ""
+  },
+  "contracted_functions": [
+    "pow"
+  ],
+  "scope": "generated_function_contracts",
+  "whole_program_requirement_proved": false,
+  "excluded_functions": [
+    "main"
+  ],
+  "verified_functions": [
+    "pow"
+  ],
+  "repair": {
+    "iterations": 0,
+    "max_iterations": 0,
+    "applied": false,
+    "stop_reason": "disabled"
+  },
+  "cheat": {
+    "enabled": true,
+    "entered": true,
+    "iterations": 3,
+    "max_iterations": 3,
+    "stop_reason": "iteration_limit"
+  }
+}

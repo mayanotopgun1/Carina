@@ -1,0 +1,51 @@
+warning: unnecessary trailing semicolon
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent2/verification.rs:25:3
+   |
+25 | };;
+   |   ^ help: remove this semicolon
+   |
+   = note: `#[warn(redundant_semicolons)]` (part of `#[warn(unused)]`) on by default
+
+error[E0308]: mismatched types
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent2/verification.rs:57:14
+   |
+57 |         seq![('0' as u8) + (n as u8)]
+   |         -----^^^^^^^^^^^^^^^^^^^^^^^-
+   |         |    |
+   |         |    expected `u8`, found `int`
+   |         arguments to this method are incorrect
+   |
+help: the return type of this call is `vstd::prelude::int` due to the type of the argument passed
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent2/verification.rs:57:9
+   |
+57 |         seq![('0' as u8) + (n as u8)]
+   |         ^^^^^-----------------------^
+   |              |
+   |              this argument influences the return type of `push`
+note: method defined here
+  --> seq.rs:1049:23
+   = note: this error originates in the macro `$crate::vstd::seq::seq_internal` which comes from the expansion of the macro `seq` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0308]: mismatched types
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent2/verification.rs:59:40
+   |
+59 |         int_to_digits(n / 10).add(seq![('0' as u8) + ((n % 10) as u8)])
+   |                                   -----^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^-
+   |                                   |    |
+   |                                   |    expected `u8`, found `int`
+   |                                   arguments to this method are incorrect
+   |
+help: the return type of this call is `vstd::prelude::int` due to the type of the argument passed
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent2/verification.rs:59:35
+   |
+59 |         int_to_digits(n / 10).add(seq![('0' as u8) + ((n % 10) as u8)])
+   |                                   ^^^^^------------------------------^
+   |                                        |
+   |                                        this argument influences the return type of `push`
+note: method defined here
+  --> seq.rs:1049:23
+   = note: this error originates in the macro `$crate::vstd::seq::seq_internal` which comes from the expansion of the macro `seq` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: aborting due to 2 previous errors; 1 warning emitted
+
+For more information about this error, try `rustc --explain E0308`.

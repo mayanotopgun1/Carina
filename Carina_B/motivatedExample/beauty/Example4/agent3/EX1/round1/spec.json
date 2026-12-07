@@ -1,0 +1,90 @@
+{
+  "functions": [
+    {
+      "name": "_carina_core",
+      "spec": "pub open spec fn rectangle_area(a: int, b: int) -> int {\n    a * b\n}\n\npub open spec fn rectangle_perimeter(a: int, b: int) -> int {\n    2 * (a + b)\n}\n\npub open spec fn int_to_digits(n: int) -> Seq<u8>\n    recommends n >= 0\n    decreases n\n{\n    if n < 10 {\n        seq![(('0' as int + n) as u8)]\n    } else {\n        int_to_digits(n / 10).add(seq![(('0' as int + (n % 10)) as u8)])\n    }\n}\n\npub open spec fn expected_output(a: int, b: int) -> Seq<u8> {\n    let area = rectangle_area(a, b);\n    let perim = rectangle_perimeter(a, b);\n    int_to_digits(area).add(seq![32u8]).add(int_to_digits(perim)).add(seq![10u8])\n}\n\nproof fn lemma_unsigned_decimal_eq_int_to_digits(n: int)\n    requires n >= 0\n    ensures _carina_output::unsigned_decimal(n as nat) == int_to_digits(n)\n    decreases n\n{\n    if n < 10 {\n    } else {\n        lemma_unsigned_decimal_eq_int_to_digits(n / 10);\n    }\n}",
+      "contract": "requires\n    1 <= a && a <= 100,\n    1 <= b && b <= 100,\nensures\n    result@ == _carina_spec__carina_core::expected_output(a as int, b as int),",
+      "attributes": [],
+      "concept_mapping": [
+        {
+          "concept": "矩形的长",
+          "spec_symbols": [
+            "a"
+          ]
+        },
+        {
+          "concept": "矩形的宽",
+          "spec_symbols": [
+            "b"
+          ]
+        },
+        {
+          "concept": "函数返回的输出迹",
+          "spec_symbols": [
+            "result"
+          ]
+        }
+      ],
+      "binding": {
+        "bindings": [
+          {
+            "symbol": "a",
+            "expression": "a as int"
+          },
+          {
+            "symbol": "b",
+            "expression": "b as int"
+          },
+          {
+            "symbol": "result",
+            "expression": "result"
+          }
+        ],
+        "contract": "requires\n    1 <= a && a <= 100,\n    1 <= b && b <= 100,\nensures\n    result@ == _carina_spec__carina_core::expected_output(a as int, b as int),"
+      },
+      "annotations": [],
+      "goals": [
+        {
+          "target": "contract.requires.0",
+          "kind": "requires",
+          "template": "1 <= {{a}} && {{a}} <= 100",
+          "status": "bound"
+        },
+        {
+          "target": "contract.requires.1",
+          "kind": "requires",
+          "template": "1 <= {{b}} && {{b}} <= 100",
+          "status": "bound"
+        },
+        {
+          "target": "contract.ensures.0",
+          "kind": "ensures",
+          "template": "{{result}}@ == {{spec}}::expected_output({{a}} as int, {{b}} as int)",
+          "status": "bound"
+        }
+      ],
+      "excluded": [],
+      "unbound": []
+    }
+  ],
+  "binding_coverage": {
+    "complete": true,
+    "all_goals_covered": true,
+    "scope": "selected_function_goals",
+    "bound": {
+      "contract.requires.0": [
+        "_carina_core"
+      ],
+      "contract.requires.1": [
+        "_carina_core"
+      ],
+      "contract.ensures.0": [
+        "_carina_core"
+      ]
+    },
+    "unbound": [],
+    "outside_scope": [],
+    "excluded": [],
+    "reason": ""
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "functions": [
+    {
+      "name": "pow",
+      "spec": "pub open spec fn int_pow(v: int, p: nat) -> int\n    decreases p\n{\n    if p == 0 { 1 }\n    else { v * int_pow(v, (p - 1) as nat) }\n}\n\npub open spec fn MOD() -> int { 1_000_000_007 }",
+      "contract": "requires\n    p >= 0,\nensures\n    (result as int) == _carina_spec_pow::int_pow(v as int, p as nat) % _carina_spec_pow::MOD(),\n    0 <= result < _carina_spec_pow::MOD(),\ndecreases p,",
+      "attributes": [],
+      "concept_mapping": [
+        {
+          "concept": "幂运算的底数",
+          "spec_symbols": [
+            "v"
+          ]
+        },
+        {
+          "concept": "幂运算的指数",
+          "spec_symbols": [
+            "p"
+          ]
+        },
+        {
+          "concept": "v^p mod 10^9+7 的结果",
+          "spec_symbols": [
+            "result"
+          ]
+        }
+      ],
+      "binding": {
+        "bindings": [
+          {
+            "symbol": "v",
+            "expression": "v as int"
+          },
+          {
+            "symbol": "p",
+            "expression": "p as int"
+          },
+          {
+            "symbol": "result",
+            "expression": "result"
+          }
+        ],
+        "contract": "requires\n    p >= 0,\nensures\n    (result as int) == _carina_spec_pow::int_pow(v as int, p as nat) % _carina_spec_pow::MOD(),\n    0 <= result < _carina_spec_pow::MOD(),"
+      },
+      "annotations": [],
+      "goals": [
+        {
+          "target": "contract.requires.0",
+          "kind": "requires",
+          "template": "{{p}} >= 0",
+          "status": "bound"
+        },
+        {
+          "target": "contract.ensures.0",
+          "kind": "ensures",
+          "template": "(({{result}}) as int) == int_pow({{v}} as int, {{p}} as nat) % {{spec}}::MOD()",
+          "status": "bound"
+        },
+        {
+          "target": "contract.ensures.1",
+          "kind": "ensures",
+          "template": "0 <= {{result}} < {{spec}}::MOD()",
+          "status": "bound"
+        }
+      ],
+      "excluded": [],
+      "unbound": []
+    }
+  ],
+  "binding_coverage": {
+    "complete": true,
+    "all_goals_covered": true,
+    "scope": "selected_function_goals",
+    "bound": {
+      "contract.requires.0": [
+        "pow"
+      ],
+      "contract.ensures.0": [
+        "pow"
+      ],
+      "contract.ensures.1": [
+        "pow"
+      ]
+    },
+    "unbound": [],
+    "outside_scope": [],
+    "excluded": [],
+    "reason": ""
+  }
+}

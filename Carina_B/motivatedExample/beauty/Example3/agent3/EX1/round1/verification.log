@@ -1,0 +1,73 @@
+error[E0308]: mismatched types
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/round1/verification.rs:50:32
+   |
+50 |             assert(0 <= pow(v, p - 1) < _carina_spec_pow::MOD());
+   |                         ---    ^^^^^ expected `usize`, found `int`
+   |                         |
+   |                         arguments to this function are incorrect
+   |
+note: function defined here
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/round1/verification.rs:37:4
+   |
+37 | fn pow(v: i64, p: usize) -> (result: i64) 
+   |    ^^^         --------
+
+error[E0308]: mismatched types
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/round1/verification.rs:52:46
+   |
+52 |                 requires 0 <= v, 0 <= pow(v, p - 1);
+   |                                       ---    ^^^^^ expected `usize`, found `int`
+   |                                       |
+   |                                       arguments to this function are incorrect
+   |
+note: function defined here
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/round1/verification.rs:37:4
+   |
+37 | fn pow(v: i64, p: usize) -> (result: i64) 
+   |    ^^^         --------
+
+error[E0308]: mismatched types
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/round1/verification.rs:51:41
+   |
+51 |             assert((v as int) * (pow(v, p - 1) as int) >= 0) by (nonlinear_arith)
+   |                                  ---    ^^^^^ expected `usize`, found `int`
+   |                                  |
+   |                                  arguments to this function are incorrect
+   |
+note: function defined here
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/round1/verification.rs:37:4
+   |
+37 | fn pow(v: i64, p: usize) -> (result: i64) 
+   |    ^^^         --------
+
+error[E0308]: mismatched types
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/round1/verification.rs:54:72
+   |
+54 |                 requires 0 <= v < _carina_spec_pow::MOD(), 0 <= pow(v, p - 1) < _carina_spec_pow::MOD();
+   |                                                                 ---    ^^^^^ expected `usize`, found `int`
+   |                                                                 |
+   |                                                                 arguments to this function are incorrect
+   |
+note: function defined here
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/round1/verification.rs:37:4
+   |
+37 | fn pow(v: i64, p: usize) -> (result: i64) 
+   |    ^^^         --------
+
+error[E0308]: mismatched types
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/round1/verification.rs:53:41
+   |
+53 |             assert((v as int) * (pow(v, p - 1) as int) < _carina_spec_pow::MOD() * _carina_spec_pow::MOD()) by (nonlinear_arith)
+   |                                  ---    ^^^^^ expected `usize`, found `int`
+   |                                  |
+   |                                  arguments to this function are incorrect
+   |
+note: function defined here
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/round1/verification.rs:37:4
+   |
+37 | fn pow(v: i64, p: usize) -> (result: i64) 
+   |    ^^^         --------
+
+error: aborting due to 5 previous errors
+
+For more information about this error, try `rustc --explain E0308`.

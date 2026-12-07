@@ -5,6 +5,7 @@ import copy
 import re
 from typing import Any, Dict, Mapping, Set
 
+from .body_guard import replace_and_verify_bodies
 from .contract_goals import assemble_contract, contract_goals
 from .inventory import SourceError, mask_source, spec_namespace
 from .proof_annotations import apply_annotations, strip_annotations, validate_annotations
@@ -152,6 +153,17 @@ def _validate_round2_edits(value: Mapping[str, Any], goals: list, sites: list) -
         if _slots(spec):
             raise ValueError('数学定义使用自身形参，不含占位符')
         validate_spec_definitions(spec)
+    if 'contract' in value:
+        contract_text = value['contract']
+        if not isinstance(contract_text, str):
+            raise ValueError('contract 必须是文本')
+        _reject_trusted(contract_text)
+        _slots(contract_text)
+    if 'body' in value:
+        body_text = value['body']
+        if not isinstance(body_text, str) or not body_text.strip().startswith('{') or not body_text.strip().endswith('}'):
+            raise ValueError('body 必须是完整的 { ... } 函数体')
+        _reject_trusted(body_text)
     if 'attributes' in value:
         validate_function_attributes(value['attributes'])
     rewrites = value.get('rewrites', [])
@@ -185,6 +197,8 @@ def _validate_round2_edits(value: Mapping[str, Any], goals: list, sites: list) -
         validate_annotations({'reason': 'Validate Round2 proof fragments.', 'annotations': abstract}, positions)
     rewritten = _rewrite_texts(value)
     texts = [rewritten.get(goal['id'], goal['text']) for goal in goals]
+    if 'contract' in value:
+        texts.append(value['contract'])
     texts.extend(item['text'] for item in additions)
     if 'decreases' in value:
         measure = value['decreases']
@@ -226,15 +240,18 @@ def _validate_expression(expression: str) -> None:
 
 
 def validate_binding_response(value: Mapping[str, Any], first: Mapping[str, Any],
-                              sites: list) -> None:
-    """Check edits, symbol mappings and registered proof positions."""
-    required = {'bindings', 'locations'}
-    optional = {'excluded', 'rewrites', 'spec', 'attributes', 'annotations', 'decreases'}
+                              sites: list = None) -> None:
+    """Check edits, symbol mappings and optional legacy proof positions."""
+    sites = [] if sites is None else sites
+    required = {'bindings'}
+    optional = {'locations', 'excluded', 'rewrites', 'spec', 'contract', 'attributes', 'annotations', 'decreases', 'body'}
     if (not isinstance(value, Mapping) or not required <= set(value)
             or set(value) - required - optional):
-        raise ValueError('Round2 仅返回 bindings、locations 及允许的规约和证明字段')
-    if not isinstance(value['bindings'], list) or not isinstance(value['locations'], list):
-        raise ValueError('bindings 和 locations 必须是数组')
+        raise ValueError('Round2 仅返回 bindings 及允许的规约和证明字段')
+    if not isinstance(value['bindings'], list):
+        raise ValueError('bindings 必须是数组')
+    if 'locations' in value and not isinstance(value['locations'], list):
+        raise ValueError('locations 必须是数组')
     if not isinstance(sites, list):
         raise ValueError('sites 必须是本地定位点数组')
     known_sites = {}
@@ -263,25 +280,28 @@ def validate_binding_response(value: Mapping[str, Any], first: Mapping[str, Any]
         raise ValueError('尚未返回符号对应：' + ', '.join(sorted(symbols - seen)))
     bindings = {item['symbol']: item['expression'] for item in value['bindings']}
     extra_texts = [item['text'] for item in value.get('annotations', [])]
+    if 'contract' in value:
+        extra_texts.append(value['contract'])
     if 'decreases' in value:
         extra_texts.append(value['decreases'])
     for text in extra_texts:
         if missing := _missing(text, bindings):
-            raise ValueError('新增的证明或 decreases 仍有未绑定的符号：' + ', '.join(missing))
+            raise ValueError('新增的规约、证明或 decreases 仍有未绑定的符号：' + ', '.join(missing))
     annotations = first.get('annotations', [])
-    seen_locations = set()
-    for item in value['locations']:
-        if not isinstance(item, Mapping) or set(item) != {'annotation', 'site'}:
-            raise ValueError('locations 每项包含 annotation 和 site')
-        index, site = item['annotation'], item['site']
-        if type(index) is not int or not 0 <= index < len(annotations) or index in seen_locations:
-            raise ValueError('未知或重复的抽象注解序号：' + str(index))
-        seen_locations.add(index)
-        if site is not None and (not isinstance(site, str) or site not in known_sites
-                                 or known_sites[site] != annotations[index]['kind']):
-            raise ValueError('注解位置需要对应同类的本地定位点：' + str(site))
-    if seen_locations != set(range(len(annotations))):
-        raise ValueError('每个抽象注解都需要位置对应；无法定位时 site 填 null')
+    if annotations or 'locations' in value:
+        seen_locations = set()
+        for item in value.get('locations', []):
+            if not isinstance(item, Mapping) or set(item) != {'annotation', 'site'}:
+                raise ValueError('locations 每项包含 annotation 和 site')
+            index, site = item['annotation'], item['site']
+            if type(index) is not int or not 0 <= index < len(annotations) or index in seen_locations:
+                raise ValueError('未知或重复的抽象注解序号：' + str(index))
+            seen_locations.add(index)
+            if site is not None and (not isinstance(site, str) or site not in known_sites
+                                     or known_sites[site] != annotations[index]['kind']):
+                raise ValueError('注解位置需要对应同类的本地定位点：' + str(site))
+        if seen_locations != set(range(len(annotations))):
+            raise ValueError('每个抽象注解都需要位置对应；无法定位时 site 填 null')
     excluded = value.get('excluded', [])
     if not isinstance(excluded, list):
         raise ValueError('excluded 必须是数组')
@@ -375,8 +395,9 @@ def _merge_loop_annotations(texts: list) -> str:
 
 
 def bind_specification(first: Mapping[str, Any], response: Mapping[str, Any],
-                       name: str, sites: list) -> Dict[str, Any]:
+                       name: str, sites: list = None) -> Dict[str, Any]:
     """Apply Round2 edits while retaining the original goal text and coverage."""
+    sites = [] if sites is None else sites
     validate_binding_response(response, first, sites)
     if not isinstance(name, str) or not re.fullmatch(r'(?:r#)?[A-Za-z_]\w*', name):
         raise ValueError('目标函数名称必须是 Rust 标识符')
@@ -398,22 +419,24 @@ def bind_specification(first: Mapping[str, Any], response: Mapping[str, Any],
             goals.append({**omission, 'status': 'outside_scope'})
             continue
         missing = _missing(text, bindings)
-        if missing:
+        if missing and 'contract' not in response:
             pending = {**record, 'symbols': missing}
             unbound.append(pending)
             goals.append({**pending, 'status': 'unbound'})
         else:
             goals.append({**record, 'status': 'bound'})
-            bound_contract.append({**item, 'text': _render(text, bindings, namespace)})
-    # Preserve binding-only outputs. Reassemble changed clauses by kind.
-    if len(bound_contract) == len(contract_parts) and not any(item['id'] in rewrites for item in contract_parts):
+            if not missing:
+                bound_contract.append({**item, 'text': _render(text, bindings, namespace)})
+    if 'contract' in response:
+        contract = _render(response['contract'], bindings, namespace)
+    elif len(bound_contract) == len(contract_parts) and not any(item['id'] in rewrites for item in contract_parts):
         contract = _render(first['contract'], bindings, namespace)
     else:
         contract = assemble_contract(bound_contract)
     if 'decreases' in response:
         measure = _render(response['decreases'], bindings, namespace)
         contract = (contract.rstrip() + '\n' if contract.strip() else '') + 'decreases ' + measure
-    selected = {item['annotation']: item['site'] for item in response['locations']}
+    selected = {item['annotation']: item['site'] for item in response.get('locations', [])}
     concrete = []
     for index, item in enumerate(first.get('annotations', [])):
         identifier = 'annotation:' + str(index)
@@ -452,30 +475,41 @@ def bind_specification(first: Mapping[str, Any], response: Mapping[str, Any],
         item['text'] = (_merge_loop_annotations(texts) if item['kind'] == 'invariant' and len(texts) > 1
                         else '\n'.join(texts))
         concrete.append(item)
-    validate_annotations({'reason': 'Validate locally substituted proof templates.',
-                          'annotations': concrete}, sites)
-    return {'name': name, 'spec': response.get('spec', first['spec']), 'contract': contract,
-            'attributes': copy.deepcopy(response.get('attributes', first.get('attributes', []))),
-            'concept_mapping': copy.deepcopy(first['concept_mapping']),
-            'binding': copy.deepcopy(dict(response)), 'annotations': concrete,
-            'goals': goals, 'excluded': excluded, 'unbound': unbound}
+    if concrete:
+        validate_annotations({'reason': 'Validate locally substituted proof templates.',
+                              'annotations': concrete}, sites)
+    result = {'name': name, 'spec': response.get('spec', first['spec']), 'contract': contract,
+              'attributes': copy.deepcopy(response.get('attributes', first.get('attributes', []))),
+              'concept_mapping': copy.deepcopy(first['concept_mapping']),
+              'binding': copy.deepcopy(dict(response)), 'annotations': concrete,
+              'goals': goals, 'excluded': excluded, 'unbound': unbound}
+    if isinstance(response.get('body'), str) and response['body'].strip():
+        result['body'] = response['body']
+    return result
 
 
 def apply_initial_annotations(unit: str, specification: Mapping[str, Any]) -> str:
-    """Insert the rendered Round1 goals, preserving every non-proof source byte."""
+    """Apply Round2 guarded function bodies and any legacy proof annotations."""
     groups = specification.get('functions')
     if not isinstance(groups, list):
         raise ValueError('初始证明注解需要 functions 数组')
     annotations, functions = [], []
+    bodies = {}
     for group in groups:
         if not isinstance(group, Mapping) or not isinstance(group.get('name'), str):
             raise ValueError('初始证明注解需要对应函数名')
-        functions.append(group['name'])
+        name = group['name']
+        functions.append(name)
+        if isinstance(group.get('body'), str) and group['body'].strip():
+            bodies[name] = group['body']
         annotations.extend(copy.deepcopy(group.get('annotations', [])))
-    if not annotations:
-        return unit
-    rendered = apply_annotations(unit, {'reason': 'Insert requirement-derived initial proof goals.',
-                                        'annotations': annotations}, functions)
-    if strip_annotations(rendered) != strip_annotations(unit):
-        raise SourceError('初始证明插入改变了实现或函数合约')
+    rendered = unit
+    if bodies:
+        rendered = replace_and_verify_bodies(rendered, bodies, list(bodies))
+    if annotations:
+        before = rendered
+        rendered = apply_annotations(rendered, {'reason': 'Insert requirement-derived initial proof goals.',
+                                                'annotations': annotations}, functions)
+        if strip_annotations(rendered) != strip_annotations(before):
+            raise SourceError('初始证明插入改变了实现或函数合约')
     return rendered

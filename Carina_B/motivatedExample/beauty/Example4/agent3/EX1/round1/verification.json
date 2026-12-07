@@ -1,0 +1,76 @@
+{
+  "unit": "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/round1/verification.rs",
+  "log": "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/round1/verification.log",
+  "proof_scope": "cheat_contracts",
+  "program_proved": false,
+  "proven": null,
+  "counts": {
+    "verified": 0,
+    "proved": 0,
+    "errors": 0,
+    "total": 0
+  },
+  "output_support": {
+    "module": "_carina_output",
+    "path": "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/round1/_carina_output.rs",
+    "sha256": "ef3396c40c867b92df62b92cb2580144c2e469d3ed2e94387f36339b2381517b"
+  },
+  "status": "spec_error",
+  "reason": "Verus 检查输入时发现语法、类型或名称等错误，尚未取得有效的证明结论：error[E0603]: function `lemma_unsigned_decimal_eq_int_to_digits` is private",
+  "execution_status": "complete",
+  "verification_outcome": "inconclusive",
+  "command": [
+    "/data7/laix/allStudy/261207_Carina/Carina_B/.tools/verus",
+    "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/round1/verification.rs",
+    "--crate-type",
+    "lib"
+  ],
+  "returncode": 1,
+  "duration_seconds": 0.137773,
+  "contracted_functions": [
+    "_carina_core"
+  ],
+  "scope": "generated_function_contracts",
+  "input_modified": false,
+  "excluded_functions": [
+    "main"
+  ],
+  "verified_functions": [
+    "_carina_core"
+  ],
+  "binding_coverage": {
+    "complete": true,
+    "all_goals_covered": true,
+    "scope": "selected_function_goals",
+    "bound": {
+      "contract.requires.0": [
+        "_carina_core"
+      ],
+      "contract.requires.1": [
+        "_carina_core"
+      ],
+      "contract.ensures.0": [
+        "_carina_core"
+      ]
+    },
+    "unbound": [],
+    "outside_scope": [],
+    "excluded": [],
+    "reason": ""
+  },
+  "input_sha256": "b91310707cf4c6c646605636812c40075c817a8b6109abd416c6dd6e8a531806",
+  "verification_mode": "cheat",
+  "cheat_mode": true,
+  "requirements_fidelity": false,
+  "whole_program_requirement_proved": false,
+  "cheat": {
+    "strategy": "EX1",
+    "label": "作弊修复",
+    "iterations": 1,
+    "max_iterations": 3,
+    "applied": true,
+    "syntax_fixes": 1,
+    "decision": "agent3/EX1/round1/repair_EX1.json",
+    "stop_reason": "continue"
+  }
+}

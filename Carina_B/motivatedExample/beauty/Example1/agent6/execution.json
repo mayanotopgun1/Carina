@@ -1,0 +1,126 @@
+{
+  "sample_id": "s855468510",
+  "outcome": "counterexample_found",
+  "mode": "stdin_stdout",
+  "reason": "共发现 3/7 条反例，实锤存在需求—实现不一致",
+  "summary": {
+    "total": 7,
+    "passed": 4,
+    "counterexamples": 3,
+    "compile_errors": 0
+  },
+  "results": [
+    {
+      "id": "T1",
+      "diff_id": "D1",
+      "purpose": "样例1：存在多组解（如 4 0 5 或 0 9 0），实现若在有解时返回 -1 -1 -1 即暴露弱化后置条件",
+      "stdin": "9 45000\n",
+      "oracle": {
+        "kind": "tokens",
+        "expected": "4 0 5"
+      },
+      "status": "passed",
+      "passed": true,
+      "returncode": 0,
+      "stdout": "4 0 5\n",
+      "stderr": "",
+      "detail": "输出 token 序列与预期一致"
+    },
+    {
+      "id": "T2",
+      "diff_id": "D1",
+      "purpose": "样例3：N=1000, Y=1234000 存在解（14 27 959 等），验证实现不误判无解",
+      "stdin": "1000 1234000\n",
+      "oracle": {
+        "kind": "tokens",
+        "expected": "14 27 959"
+      },
+      "status": "counterexample",
+      "passed": false,
+      "returncode": 0,
+      "stdout": "2 54 944\n",
+      "stderr": "",
+      "detail": "token 匹配失败：预期 ['14', '27', '959']，实际 ['2', '54', '944']"
+    },
+    {
+      "id": "T3",
+      "diff_id": "D1",
+      "purpose": "边界样例4：N=2000, Y=20000000 唯一解为全 10000 日元，验证实现返回正确解而非 -1 -1 -1",
+      "stdin": "2000 20000000\n",
+      "oracle": {
+        "kind": "tokens",
+        "expected": "2000 0 0"
+      },
+      "status": "counterexample",
+      "passed": false,
+      "returncode": 0,
+      "stdout": "-1 -1 -1\n",
+      "stderr": "",
+      "detail": "token 匹配失败：预期 ['2000', '0', '0']，实际 ['-1', '-1', '-1']"
+    },
+    {
+      "id": "T4",
+      "diff_id": "D1",
+      "purpose": "N=1 且 Y=1000 有解 (0,0,1)，检查小规模存在解场景不被误判为无解",
+      "stdin": "1 1000\n",
+      "oracle": {
+        "kind": "tokens",
+        "expected": "0 0 1"
+      },
+      "status": "passed",
+      "passed": true,
+      "returncode": 0,
+      "stdout": "0 0 1\n",
+      "stderr": "",
+      "detail": "输出 token 序列与预期一致"
+    },
+    {
+      "id": "T5",
+      "diff_id": "D1",
+      "purpose": "N=2000, Y=2000000 唯一解为全 1000 日元 (0 0 2000)，检查下界总金额的存在解分支",
+      "stdin": "2000 2000000\n",
+      "oracle": {
+        "kind": "tokens",
+        "expected": "0 0 2000"
+      },
+      "status": "passed",
+      "passed": true,
+      "returncode": 0,
+      "stdout": "0 0 2000\n",
+      "stderr": "",
+      "detail": "输出 token 序列与预期一致"
+    },
+    {
+      "id": "T6",
+      "diff_id": "general",
+      "purpose": "无解样例2：N=20, Y=196000 确实无解，应输出 -1 -1 -1（验证不误报有解）",
+      "stdin": "20 196000\n",
+      "oracle": {
+        "kind": "tokens",
+        "expected": "-1 -1 -1"
+      },
+      "status": "passed",
+      "passed": true,
+      "returncode": 0,
+      "stdout": "-1 -1 -1\n",
+      "stderr": "",
+      "detail": "输出 token 序列与预期一致"
+    },
+    {
+      "id": "T7",
+      "diff_id": "D1",
+      "purpose": "N=1, Y=5000 有解 (0,1,0)，检查 5000 日元面额单独构成解的存在解分支",
+      "stdin": "1 5000\n",
+      "oracle": {
+        "kind": "tokens",
+        "expected": "0 1 0"
+      },
+      "status": "counterexample",
+      "passed": false,
+      "returncode": 0,
+      "stdout": "-1 -1 -1\n",
+      "stderr": "",
+      "detail": "token 匹配失败：预期 ['0', '1', '0']，实际 ['-1', '-1', '-1']"
+    }
+  ]
+}

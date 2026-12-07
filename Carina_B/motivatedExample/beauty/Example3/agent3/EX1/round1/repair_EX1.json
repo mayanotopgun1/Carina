@@ -1,0 +1,10 @@
+{
+  "functions": [
+    {
+      "name": "pow",
+      "spec": "pub open spec fn int_pow(v: int, p: nat) -> int\n    decreases p\n{\n    if p == 0 { 1 }\n    else { v * int_pow(v, (p - 1) as nat) }\n}\n\npub open spec fn MOD() -> int { 1_000_000_0007 }",
+      "contract": "requires\n    0 <= v,\n    v < _carina_spec_pow::MOD(),\nensures\n    (result as int) == _carina_spec_pow::int_pow(v as int, p as nat) % _carina_spec_pow::MOD(),\n    0 <= result < _carina_spec_pow::MOD(),\ndecreases p,",
+      "body": "{\n    if p == 0 {\n        1\n    } else if p % 2 == 1 {\n        proof {\n            assert(0 <= pow(v, p - 1) < _carina_spec_pow::MOD());\n            assert((v as int) * (pow(v, p - 1) as int) >= 0) by (nonlinear_arith)\n                requires 0 <= v, 0 <= pow(v, p - 1);\n            assert((v as int) * (pow(v, p - 1) as int) < _carina_spec_pow::MOD() * _carina_spec_pow::MOD()) by (nonlinear_arith)\n                requires 0 <= v < _carina_spec_pow::MOD(), 0 <= pow(v, p - 1) < _carina_spec_pow::MOD();\n            assert(_carina_spec_pow::MOD() * _carina_spec_pow::MOD() <= 0x7fff_ffff_ffff_ffff) by (nonlinear_arith);\n        }\n        v * pow(v, p - 1) % MOD \n    } else {\n        proof {\n            assert((v as int) * (v as int) >= 0) by (nonlinear_arith)\n                requires 0 <= v;\n            assert((v as int) * (v as int) < _carina_spec_pow::MOD() * _carina_spec_pow::MOD()) by (nonlinear_arith)\n                requires 0 <= v < _carina_spec_pow::MOD();\n            assert(_carina_spec_pow::MOD() * _carina_spec_pow::MOD() <= 0x7fff_ffff_ffff_ffff) by (nonlinear_arith);\n        }\n        pow(v * v % MOD, p / 2)\n    }\n}"
+    }
+  ]
+}

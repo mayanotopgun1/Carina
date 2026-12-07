@@ -2,53 +2,9 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "bindings",
-    "locations"
+    "bindings"
   ],
   "properties": {
-    "rewrites": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["target", "text"],
-        "properties": {
-          "target": {"type": "string", "minLength": 1},
-          "text": {"type": "string", "minLength": 1}
-        }
-      }
-    },
-    "spec": {"type": "string"},
-    "attributes": {
-      "type": "array",
-      "items": {"type": "string", "minLength": 1}
-    },
-    "annotations": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["site", "kind", "text"],
-        "properties": {
-          "site": {"type": "string", "minLength": 1},
-          "kind": {"type": "string", "enum": ["proof", "invariant"]},
-          "text": {"type": "string", "minLength": 1}
-        }
-      }
-    },
-    "decreases": {"type": "string", "minLength": 1},
-    "excluded": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["target", "reason"],
-        "properties": {
-          "target": {"type": "string", "minLength": 1},
-          "reason": {"type": "string", "minLength": 1}
-        }
-      }
-    },
     "bindings": {
       "type": "array",
       "items": {
@@ -73,25 +29,35 @@
         }
       }
     },
-    "locations": {
+    "spec": {
+      "type": "string"
+    },
+    "contract": {
+      "type": "string"
+    },
+    "attributes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "excluded": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "annotation",
-          "site"
+          "target",
+          "reason"
         ],
         "properties": {
-          "annotation": {
-            "type": "integer",
-            "minimum": 0
+          "target": {
+            "type": "string",
+            "minLength": 1
           },
-          "site": {
-            "type": [
-              "string",
-              "null"
-            ],
+          "reason": {
+            "type": "string",
             "minLength": 1
           }
         }

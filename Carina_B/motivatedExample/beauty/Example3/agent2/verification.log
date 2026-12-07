@@ -1,0 +1,10 @@
+error: recursive function must have a `decreases` clause
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent2/verification.rs:37:1
+   |
+37 | fn pow(v: i64, p: usize) -> (result: i64) 
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: to disable this check, use `#[verifier::exec_allows_no_decreases_clause]` on the function
+
+error: aborting due to 1 previous error
+

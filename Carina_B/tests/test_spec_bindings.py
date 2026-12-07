@@ -89,11 +89,18 @@ class SpecBindingTests(unittest.TestCase):
         self.assertIn('0 <= (x + 1)', compound['contract'])
         self.assertIn('ensures (result@)', compound['contract'])
 
-    def test_round2_rejects_wholesale_contract_or_source_replacements(self):
-        for name, value in (('contract', 'ensures true,'), ('source', 'fn solve() {}')):
+    def test_round2_rejects_unknown_top_level_fields_and_accepts_direct_contract(self):
+        for name, value in (('source', 'fn solve() {}'), ('concept_mapping', [])):
             patched = {**response(), name: value}
             with self.subTest(field=name), self.assertRaises(ValueError):
                 validate_binding_response(patched, abstract_spec(), [])
+        adapted = bind_specification(
+            abstract_spec(),
+            {'bindings': response()['bindings'], 'contract': 'requires 0 <= {{input_value}},\nensures {{returned_value}} == {{input_value}},'},
+            'copy',
+        )
+        self.assertIn('requires 0 <= (x as int),', adapted['contract'])
+        self.assertIn('ensures (result as int) == (x as int),', adapted['contract'])
 
     def test_rewrites_require_unique_existing_targets_and_one_condition(self):
         item = {'target': 'contract.requires.0', 'text': '0 <= {{input_value}} < 10'}

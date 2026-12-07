@@ -110,7 +110,7 @@ class CLIRunSelectionTests(unittest.TestCase):
 
     def invoke(self, stage, *extra, **options):
         stdout, stderr = io.StringIO(), io.StringIO()
-        args = [stage, '--input', str(options.get('input_path', self.input)), *extra]
+        args = [stage, '--json', '--input', str(options.get('input_path', self.input)), *extra]
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
             code = main(args)
         self.assertEqual(code, options.get('expected', 0), stdout.getvalue() + stderr.getvalue())

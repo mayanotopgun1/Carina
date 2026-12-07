@@ -1,0 +1,32 @@
+verification results:: 4 verified, 1 errors
+warning: unnecessary trailing semicolon
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run10/agent2/verification.rs:43:3
+   |
+43 | };;
+   |   ^ help: remove this semicolon
+   |
+   = note: `#[warn(redundant_semicolons)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary trailing semicolon
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run10/agent2/verification.rs:27:3
+   |
+27 | };;
+   |   ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run10/agent2/verification.rs:35:3
+   |
+35 | };;
+   |   ^ help: remove this semicolon
+
+error: postcondition not satisfied
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run10/agent2/verification.rs:14:5
+   |
+14 |     result@ == _carina_spec_call::expected_output(n as int),
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+46 | Ghost(_carina_output_trace)
+   |       -------------------- at the end of the function body
+
+error: aborting due to 1 previous error; 3 warnings emitted
+

@@ -51,7 +51,7 @@ PYTHONPATH=Carina_A python3 Carina_A/carina_a.py analyze \
 
 ```bash
 PYTHONPATH=Carina_A python3 Carina_A/carina_a.py analyze \
-  --sut example/example_test_agent/agentTest.c \
+  --sut Carina_A/example/example_test_agent/agentTest.c \
   --include-root dataset/AerospaceToySystem/src_ctrl \
   --out Carina_A/runs/example-with-deps
 ```
@@ -62,7 +62,7 @@ inventory 会按符号搜索唯一的 typedef/macro 定义，记录 `dependency_
 
 需要检查输入和文件清单时，应使用独立的 inventory/doctor 工具；它不属于正式分析流程，也不产生语义结论。验证结果写入指定目录，先看 `result.json`、`intent.md`、验证源码和 WP 日志；需要审计或复现时再进入 `.debug/` 查看完整 stage ledger、证据 ID、obligation ID、Kimi trace/cache 和源码快照。审计时先检查 CLI 退出码，再检查结果状态；不要把旧的 `runs/` 报告当作当前运行的证明。
 
-需要单独观察依赖 Agent、Agent1、Agent2 或 Agent3 时，使用根目录的 `Carina_A/agent_cli.py`，例如 `python Carina_A/agent_cli.py dependency1 --input example/example_test_agent/agentTest.c`。程序会自动选择单函数输入、查找可用依赖，并把每次新流程写入下一个不重名的 `Carina_A/runs/runN`；后续阶段使用同一个 `--input` 自动继续最近一次对应运行。每个 run 直接并列放置 `.debug/`、`agent0/`、`agent1/`、`agent2/`、`agent3/`，不再把不同 Agent 的结果混在根目录。Agent1 Round1 返回后会立即保存在 `agent1/agent1_round1.json`，Round2 失败时重新执行会复用这份 checkpoint。旧版的 `--sut`、`--function`、`--include-root`、`--out` 参数仍可兼容旧脚本。可直接复制的命令保存在根目录 [`command.md`](../command.md)。
+需要单独观察依赖 Agent、Agent1、Agent2 或 Agent3 时，使用根目录的 `Carina_A/agent_cli.py`，例如 `python Carina_A/agent_cli.py dependency1 --input Carina_A/example/example_test_agent/agentTest.c`。程序会自动选择单函数输入、查找可用依赖，并把每次新流程写入下一个不重名的 `Carina_A/runs/runN`；后续阶段使用同一个 `--input` 自动继续最近一次对应运行。每个 run 直接并列放置 `.debug/`、`agent0/`、`agent1/`、`agent2/`、`agent3/`，不再把不同 Agent 的结果混在根目录。Agent1 Round1 返回后会立即保存在 `agent1/agent1_round1.json`，Round2 失败时重新执行会复用这份 checkpoint。旧版的 `--sut`、`--function`、`--include-root`、`--out` 参数仍可兼容旧脚本。可直接复制的命令保存在 [`COMMAND.md`](COMMAND.md)。
 
 ## 与研究目标的对应关系
 

@@ -1,0 +1,8 @@
+{
+  "functions": [
+    {
+      "name": "pow",
+      "body": "{\n    if p == 0 {\n        1\n    } else if p % 2 == 1 {\n        proof {\n            assert(0 <= pow(v, (p - 1) as usize) < _carina_spec_pow::MOD());\n            assert((v as int) * (pow(v, (p - 1) as usize) as int) >= 0) by (nonlinear_arith)\n                requires 0 <= v, 0 <= pow(v, (p - 1) as usize);\n            assert((v as int) * (pow(v, (p - 1) as usize) as int) < _carina_spec_pow::MOD() * _carina_spec_pow::MOD()) by (nonlinear_arith)\n                requires 0 <= v < _carina_spec_pow::MOD(), 0 <= pow(v, (p - 1) as usize) < _carina_spec_pow::MOD();\n            assert(_carina_spec_pow::MOD() * _carina_spec_pow::MOD() <= 0x7fff_ffff_ffff_ffff) by (nonlinear_arith);\n        }\n        v * pow(v, p - 1) % MOD \n    } else {\n        proof {\n            assert((v as int) * (v as int) >= 0) by (nonlinear_arith)\n                requires 0 <= v;\n            assert((v as int) * (v as int) < _carina_spec_pow::MOD() * _carina_spec_pow::MOD()) by (nonlinear_arith)\n                requires 0 <= v < _carina_spec_pow::MOD();\n            assert(_carina_spec_pow::MOD() * _carina_spec_pow::MOD() <= 0x7fff_ffff_ffff_ffff) by (nonlinear_arith);\n        }\n        pow(v * v % MOD, p / 2)\n    }\n}"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "spec": "pub open spec fn is_valid_solution(x: int, y: int, z: int, n: int, v: int) -> bool {\n    x >= 0 && y >= 0 && z >= 0 &&\n    x + y + z == n &&\n    10000 * x + 5000 * y + 1000 * z == v\n}\n\npub open spec fn solution_exists(n: int, v: int) -> bool {\n    exists|x: int, y: int, z: int| is_valid_solution(x, y, z, n, v)\n}\n\npub open spec fn valid_input(n: int, v: int) -> bool {\n    1 <= n && n <= 2000 &&\n    1000 <= v && v <= 20000000 &&\n    v % 1000 == 0\n}",
+  "contract": "requires\n    {{spec}}::valid_input({{n}} as int, {{v}} as int),\nensures\n    match {{result}} {\n        None => !{{spec}}::solution_exists({{n}} as int, {{v}} as int),\n        Some((x, y, z)) => {{spec}}::is_valid_solution(\n            x as int, y as int, z as int,\n            {{n}} as int, {{v}} as int\n        ),\n    },",
+  "concept_mapping": [
+    {
+      "concept": "钞票总张数 N",
+      "spec_symbols": [
+        "n"
+      ]
+    },
+    {
+      "concept": "总金额 Y（日元）",
+      "spec_symbols": [
+        "v"
+      ]
+    },
+    {
+      "concept": "找到的一组解 (x, y, z) 或不存在时返回 None",
+      "spec_symbols": [
+        "result"
+      ]
+    },
+    {
+      "concept": "返回值中 10000 日元张数",
+      "spec_symbols": [
+        "x"
+      ]
+    },
+    {
+      "concept": "返回值中 5000 日元张数",
+      "spec_symbols": [
+        "y"
+      ]
+    },
+    {
+      "concept": "返回值中 1000 日元张数",
+      "spec_symbols": [
+        "z"
+      ]
+    },
+    {
+      "concept": "枚举 10000 日元张数的循环变量",
+      "spec_symbols": [
+        "ten_count"
+      ]
+    },
+    {
+      "concept": "枚举 5000 日元张数的循环变量",
+      "spec_symbols": [
+        "five_count"
+      ]
+    }
+  ],
+  "annotations": [
+    {
+      "kind": "proof",
+      "text": "assert({{spec}}::is_valid_solution({{ten_count}} as int, {{five_count}} as int, ({{n}} - {{ten_count}} - {{five_count}}) as int, {{n}} as int, {{v}} as int));",
+      "description": "当枚举到满足条件的 ten_count、five_count 时，z = N - ten_count - five_count 由约束唯一确定，断言该三元组为合法解"
+    },
+    {
+      "kind": "invariant",
+      "text": "invariant\n    0 <= {{ten_count}} <= {{n}},\n    0 <= {{five_count}} <= {{n}} - {{ten_count}},",
+      "description": "枚举循环过程中，ten_count 和 five_count 的取值范围始终在合法非负整数范围内"
+    }
+  ],
+  "attributes": []
+}

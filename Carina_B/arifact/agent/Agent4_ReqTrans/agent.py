@@ -69,18 +69,18 @@ def _payload(specification: Mapping[str, Any]) -> Dict[str, Any]:
             item["concept_mapping"] = copy.deepcopy(mapping)
         if 'binding' in function:
             binding = function['binding']
-            if (not isinstance(binding, Mapping) or not {'bindings', 'locations'} <= set(binding)
+            if (not isinstance(binding, Mapping) or 'bindings' not in binding
                     or set(binding) - {'bindings', 'locations', 'excluded'}
                     or not isinstance(binding['bindings'], list)
-                    or not isinstance(binding['locations'], list)):
-                raise LLMError('Agent4 binding 需要 bindings 和 locations 对应表')
+                    or ('locations' in binding and not isinstance(binding['locations'], list))):
+                raise LLMError('Agent4 binding 需要 bindings 对应表')
             for entry in binding['bindings']:
                 if (not isinstance(entry, Mapping) or set(entry) != {'symbol', 'expression'}
                         or not isinstance(entry['symbol'], str) or not entry['symbol'].strip()
                         or entry['expression'] is not None and (
                             not isinstance(entry['expression'], str) or not entry['expression'].strip())):
                     raise LLMError('Agent4 符号对应需要 symbol 和 expression')
-            for entry in binding['locations']:
+            for entry in binding.get('locations', []):
                 if (not isinstance(entry, Mapping) or set(entry) != {'annotation', 'site'}
                         or type(entry['annotation']) is not int or entry['annotation'] < 0
                         or entry['site'] is not None and (

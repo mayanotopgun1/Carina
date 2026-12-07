@@ -1,0 +1,8 @@
+error: cannot call function `verification::pow` with mode exec
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/syntax_round2/verification.rs:50:25
+   |
+50 |             assert(0 <= pow(v, (p - 1) as usize) < _carina_spec_pow::MOD());
+   |                         ^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: aborting due to 1 previous error
+

@@ -1,0 +1,19 @@
+{
+  "spec": "pub open spec fn contains_digit_3(i: int) -> bool\n    recommends i >= 1\n    decreases i\n{\n    if i <= 0 { false }\n    else if i % 10 == 3 { true }\n    else { contains_digit_3(i / 10) }\n}\n\npub open spec fn satisfies_condition(i: int) -> bool\n    recommends i >= 1\n{\n    i % 3 == 0 || contains_digit_3(i)\n}\n\npub open spec fn int_to_bytes(n: int) -> Seq<u8>\n    recommends n >= 1\n    decreases n\n{\n    if n < 10 {\n        seq![(n + 48) as u8]\n    } else {\n        int_to_bytes(n / 10).add(seq![(n % 10 + 48) as u8])\n    }\n}\n\npub open spec fn build_output(n: int, i: int) -> Seq<u8>\n    recommends 1 <= i <= n + 1\n    decreases n + 1 - i\n{\n    if i > n {\n        seq![10u8]\n    } else if satisfies_condition(i) {\n        seq![32u8].add(int_to_bytes(i)).add(build_output(n, i + 1))\n    } else {\n        build_output(n, i + 1)\n    }\n}\n\npub open spec fn expected_output(n: int) -> Seq<u8>\n    recommends n >= 3\n{\n    build_output(n, 1)\n}",
+  "contract": "requires\n    3 <= {{n}} && (({{n}}) as int) <= 10000,\nensures\n    {{result}}@ == {{spec}}::expected_output({{n}} as int),",
+  "concept_mapping": [
+    {
+      "concept": "输入整数 n，范围 3 ≤ n ≤ 10000",
+      "spec_symbols": [
+        "n"
+      ]
+    },
+    {
+      "concept": "函数输出的 UTF-8 字节序列（Ghost 包装），包含所有满足条件的数（每数前有空格）及末尾换行符",
+      "spec_symbols": [
+        "result"
+      ]
+    }
+  ],
+  "attributes": []
+}

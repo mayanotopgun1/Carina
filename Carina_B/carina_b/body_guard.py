@@ -22,6 +22,10 @@ from .verifier import _reject_trusted
 _LOOP_CLAUSE_KW = re.compile(
     r'(?:invariant(?:_except_break|_ensures)?|decreases|ensures)\b'
 )
+_TRACE_MUTATION = re.compile(
+    r'\b_carina_output_trace\s*(?:=(?!=)|[+\-*/%&|^]=)'
+    r'|&\s*mut\s+_carina_output_trace\b'
+)
 _ASSERT_NEXT = re.compile(r'(?:\(|forall\b|by\b)')
 _REVEAL_KW = re.compile(r'reveal(?:_strlit|_with_fuel)?\b')
 _IDENT = re.compile(r'(?:r#)?[A-Za-z_]\w*')
@@ -268,6 +272,60 @@ def _scan_semi_statement_end(clean: str, start: int, limit: int) -> int:
     raise SourceError('幽灵证明语句缺少结尾分号 `;`')
 
 
+def _collect_proof_block_ghost_spans(
+    clean: str,
+    proof_start: int,
+    brace_open: int,
+    brace_close: int,
+    stmt_end: int,
+    spans: List[Tuple[int, int]],
+) -> None:
+    """Erase pure proof code inside `proof { ... }`, preserving `_carina_output_trace` updates."""
+    block_text = clean[brace_open + 1:brace_close]
+    if not _TRACE_MUTATION.search(block_text):
+        spans.append((proof_start, stmt_end))
+        return
+    # Split top-level statements inside `proof { ... }` and preserve only
+    # statements that mutate `_carina_output_trace`.
+    pos = _skip(clean, brace_open + 1)
+    while pos < brace_close:
+        if clean[pos].isspace():
+            pos += 1
+            continue
+        if clean[pos] == ';':
+            spans.append((pos, pos + 1))
+            pos += 1
+            continue
+        seg_start = pos
+        while pos < brace_close:
+            ch = clean[pos]
+            if ch in '([{':
+                pos = _close(clean, pos) + 1
+                continue
+            if ch == ';':
+                pos += 1
+                break
+            pos += 1
+        seg_end = pos
+        if not _TRACE_MUTATION.search(clean[seg_start:seg_end]):
+            spans.append((seg_start, seg_end))
+
+
+def _declares_output_trace(stmt_clean: str) -> bool:
+    """Return True if a `let ghost ...` statement declares `_carina_output_trace`."""
+    # Inspect the binding pattern before top-level `:` or `=`.
+    pos = 0
+    while pos < len(stmt_clean):
+        ch = stmt_clean[pos]
+        if ch in '([{':
+            pos = _close(stmt_clean, pos) + 1
+            continue
+        if ch == '=' or (ch == ':' and stmt_clean[pos:pos + 2] != '::' and stmt_clean[pos - 1:pos + 1] != '::'):
+            break
+        pos += 1
+    return bool(re.search(r'\b_carina_output_trace\b', stmt_clean[:pos]))
+
+
 def _collect_ghost_spans(
     body: str, clean: str, block_open: int, block_close: int, spans: List[Tuple[int, int]]
 ) -> None:
@@ -317,13 +375,13 @@ def _collect_ghost_spans(
 
             # 2. Statement-level ghost constructs.
             if at_stmt_start:
-                # 2a. `proof { ... }` (preserve `_carina_output_trace` instrumentation!)
+                # 2a. `proof { ... }` (preserve only `_carina_output_trace` mutations!)
                 if word == 'proof' and clean[after_word:after_word + 1] == '{':
-                    end = _close(clean, after_word) + 1
+                    brace_close = _close(clean, after_word)
+                    end = brace_close + 1
                     after_end = _skip(clean, end)
                     stmt_end = after_end + 1 if clean[after_end:after_end + 1] == ';' else end
-                    if '_carina_output_trace' not in clean[pos:stmt_end]:
-                        spans.append((pos, stmt_end))
+                    _collect_proof_block_ghost_spans(clean, pos, after_word, brace_close, stmt_end, spans)
                     pos = stmt_end
                     at_stmt_start = True
                     continue
@@ -358,10 +416,11 @@ def _collect_ghost_spans(
                     at_stmt_start = True
                     continue
 
-                # 2e. `let ghost ...;` / `let tracked ...;` (including `let mut ghost ...;`)
-                if word == 'let' and re.match(r'(?:mut\s+)?(?:ghost|tracked)\b', clean[after_word:]):
+                # 2e. `let ghost ...;` / `let tracked ...;` (preserve `_carina_output_trace` declaration)
+                if word == 'let' and re.match(r'(?:mut\s+)?(?:ghost|tracked)(?:\s+mut)?\b', clean[after_word:]):
                     stmt_end = _scan_semi_statement_end(clean, pos, block_close)
-                    spans.append((pos, stmt_end))
+                    if not _declares_output_trace(clean[pos:stmt_end]):
+                        spans.append((pos, stmt_end))
                     pos = stmt_end
                     at_stmt_start = True
                     continue

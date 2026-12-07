@@ -1,0 +1,13 @@
+{
+  "sample_id": "s149072391",
+  "outcome": "skipped",
+  "mode": "stdin_stdout",
+  "reason": "Agent5 判定当前验证范围内无实质语义偏移，无需构造反例测试",
+  "summary": {
+    "total": 0,
+    "passed": 0,
+    "counterexamples": 0,
+    "compile_errors": 0
+  },
+  "results": []
+}

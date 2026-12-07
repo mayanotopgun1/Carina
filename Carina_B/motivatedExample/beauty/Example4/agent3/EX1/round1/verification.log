@@ -1,0 +1,39 @@
+error[E0603]: function `lemma_unsigned_decimal_eq_int_to_digits` is private
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/round1/verification.rs:27:32
+   |
+27 |     _carina_spec__carina_core::lemma_unsigned_decimal_eq_int_to_digits(area as int);
+   |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ private function
+   |
+note: the function `lemma_unsigned_decimal_eq_int_to_digits` is defined here
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/round1/verification.rs:77:7
+   |
+77 |   proof fn lemma_unsigned_decimal_eq_int_to_digits(n: int)
+   |  _______^
+78 | |     requires n >= 0
+79 | |     ensures _carina_output::unsigned_decimal(n as nat) == int_to_digits(n)
+80 | |     decreases n
+...  |
+86 | | }
+   | |_^
+
+error[E0603]: function `lemma_unsigned_decimal_eq_int_to_digits` is private
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/round1/verification.rs:28:32
+   |
+28 |     _carina_spec__carina_core::lemma_unsigned_decimal_eq_int_to_digits(perimeter as int);
+   |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ private function
+   |
+note: the function `lemma_unsigned_decimal_eq_int_to_digits` is defined here
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/round1/verification.rs:77:7
+   |
+77 |   proof fn lemma_unsigned_decimal_eq_int_to_digits(n: int)
+   |  _______^
+78 | |     requires n >= 0
+79 | |     ensures _carina_output::unsigned_decimal(n as nat) == int_to_digits(n)
+80 | |     decreases n
+...  |
+86 | | }
+   | |_^
+
+error: aborting due to 2 previous errors
+
+For more information about this error, try `rustc --explain E0603`.

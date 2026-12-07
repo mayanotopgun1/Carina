@@ -1,0 +1,45 @@
+verification results:: 5 verified, 0 errors
+warning: unnecessary trailing semicolon
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run10/agent3/EX1/syntax_round1/verification.rs:54:3
+   |
+54 | };;
+   |   ^ help: remove this semicolon
+   |
+   = note: `#[warn(redundant_semicolons)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary trailing semicolon
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run10/agent3/EX1/syntax_round1/verification.rs:36:3
+   |
+36 | };;
+   |   ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run10/agent3/EX1/syntax_round1/verification.rs:46:3
+   |
+46 | };;
+   |   ^ help: remove this semicolon
+
+warning: 3 warnings emitted
+
+warning: unnecessary trailing semicolon
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run10/agent3/EX1/syntax_round1/verification.rs:54:3
+   |
+54 | };;
+   |   ^ help: remove this semicolon
+   |
+   = note: `#[warn(redundant_semicolons)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary trailing semicolon
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run10/agent3/EX1/syntax_round1/verification.rs:36:3
+   |
+36 | };;
+   |   ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run10/agent3/EX1/syntax_round1/verification.rs:46:3
+   |
+46 | };;
+   |   ^ help: remove this semicolon
+
+warning: 3 warnings emitted
+

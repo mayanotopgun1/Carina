@@ -1,0 +1,6 @@
+{
+  "sample_id": "s450341059",
+  "requirement": "1. 给定一个二进制表示的正整数 L。\n2. 统计满足 a+b ≤ L 且 a+b = a XOR b 的非负整数对 (a, b) 的数量。\n3. 输出满足条件的整数对数量对 10^9 + 7 取模后的结果。\n4. XOR 运算按位定义：结果的第 2^k 位为 1 当且仅当 a 与 b 中恰有一个的第 2^k 位为 1，否则为 0。",
+  "original_requirement": "Score : 500 points\n\nProblem Statement\n\nYou are given a positive integer L in base two. How many pairs of non-negative integers (a, b) satisfy the following conditions?\n\n- a + b \\leq L\n\n- a + b = a \\mbox{ XOR } b\n\nSince there can be extremely many such pairs, print the count modulo 10^9 + 7.\n\n What is XOR?\n\nThe XOR of integers A and B, A \\mbox{ XOR } B, is defined as follows:\n\n- When A \\mbox{ XOR } B is written in base two, the digit in the 2^k's place (k \\geq 0) is 1 if either A or B, but not both, has 1 in the 2^k's place, and 0 otherwise.\n\nFor example, 3 \\mbox{ XOR } 5 = 6. (In base two: 011 \\mbox{ XOR } 101 = 110.)",
+  "correctness": false
+}

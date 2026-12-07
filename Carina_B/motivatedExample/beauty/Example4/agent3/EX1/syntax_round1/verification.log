@@ -1,0 +1,32 @@
+verification results:: 2 verified, 1 errors
+warning: unnecessary trailing semicolon
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/syntax_round1/verification.rs:25:3
+   |
+25 | };;
+   |   ^ help: remove this semicolon
+   |
+   = note: `#[warn(redundant_semicolons)]` (part of `#[warn(unused)]`) on by default
+
+note: function body check: not all errors may have been reported; rerun with a higher value for --multiple-errors to find other potential errors in this function
+ --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/syntax_round1/verification.rs:7:1
+  |
+7 | fn _carina_core(a: u32, b: u32)  -> (result: Ghost<Seq<u8>>) 
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: postcondition not satisfied
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/syntax_round1/verification.rs:12:5
+   |
+12 |     result@ == _carina_spec__carina_core::expected_output(a as int, b as int),
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+28 | Ghost(_carina_output_trace)
+   |       -------------------- at the end of the function body
+
+error: possible arithmetic underflow/overflow
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/syntax_round1/verification.rs:17:16
+   |
+17 |     let area = a * b;
+   |                ^^^^^
+
+error: aborting due to 2 previous errors; 1 warning emitted
+

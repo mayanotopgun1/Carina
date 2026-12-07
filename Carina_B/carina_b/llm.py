@@ -552,16 +552,25 @@ class LLMClient:
         if text.startswith("```"):
             text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.I)
             text = re.sub(r"\s*```$", "", text)
+        value = None
         try:
             value = json.loads(text)
         except json.JSONDecodeError:
-            match = re.search(r"\{.*\}", text, flags=re.S)
-            if not match:
-                raise LLMError("LLM 回答未包含 JSON 对象。")
-            try:
-                value = json.loads(match.group(0))
-            except json.JSONDecodeError as exc:
-                raise LLMError(f"LLM JSON 无法解析：{exc}") from exc
+            fenced = re.findall(r"```(?:json)?\s*(\{.*?\})\s*```", text, flags=re.I | re.S)
+            for block in reversed(fenced):
+                try:
+                    value = json.loads(block)
+                    break
+                except json.JSONDecodeError:
+                    continue
+            if value is None:
+                match = re.search(r"\{.*\}", text, flags=re.S)
+                if not match:
+                    raise LLMError("LLM 回答未包含 JSON 对象。")
+                try:
+                    value = json.loads(match.group(0))
+                except json.JSONDecodeError as exc:
+                    raise LLMError(f"LLM JSON 无法解析：{exc}") from exc
         if not isinstance(value, dict):
             raise LLMError("LLM JSON 顶层必须为对象。")
         return value

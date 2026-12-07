@@ -1,0 +1,71 @@
+{
+  "unit": "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run5/agent3/EX1/round1/verification.rs",
+  "log": "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run5/agent3/EX1/round1/verification.log",
+  "proof_scope": "cheat_contracts",
+  "program_proved": false,
+  "proven": true,
+  "counts": {
+    "verified": 1,
+    "proved": 1,
+    "errors": 0,
+    "total": 1
+  },
+  "status": "proved",
+  "execution_status": "complete",
+  "verification_outcome": "proved",
+  "reason": "Verus 已证明本次提交的验证目标；整程序需求是否成立仍取决于合约覆盖范围",
+  "command": [
+    "/data7/laix/allStudy/261207_Carina/Carina_B/.tools/verus",
+    "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run5/agent3/EX1/round1/verification.rs"
+  ],
+  "returncode": 0,
+  "duration_seconds": 1.230594,
+  "contracted_functions": [
+    "find"
+  ],
+  "scope": "generated_function_contracts",
+  "input_modified": false,
+  "excluded_functions": [
+    "main"
+  ],
+  "verified_functions": [
+    "find"
+  ],
+  "binding_coverage": {
+    "complete": true,
+    "all_goals_covered": true,
+    "scope": "selected_function_goals",
+    "bound": {
+      "contract.requires.0": [
+        "find"
+      ],
+      "contract.ensures.0": [
+        "find"
+      ],
+      "annotation:0": [
+        "find"
+      ],
+      "annotation:1": [
+        "find"
+      ]
+    },
+    "unbound": [],
+    "outside_scope": [],
+    "excluded": [],
+    "reason": ""
+  },
+  "input_sha256": "4144f384d6b0c1b9c629364e7f709ac0359087a4cde7bb56734f2ac1cd8abcc6",
+  "verification_mode": "cheat",
+  "cheat_mode": true,
+  "requirements_fidelity": false,
+  "whole_program_requirement_proved": false,
+  "cheat": {
+    "strategy": "EX1",
+    "label": "作弊修复",
+    "iterations": 1,
+    "max_iterations": 3,
+    "applied": true,
+    "decision": "agent3/EX1/round1/repair_EX1.json",
+    "stop_reason": "proved"
+  }
+}

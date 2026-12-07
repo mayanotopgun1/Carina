@@ -156,13 +156,17 @@ def load_custom_sample(path: Path, row: int = 0) -> Sample:
         raise ValueError('自定义 case 目录只支持 --row 0')
     if not path.is_dir():
         raise ValueError(f'自定义 case 目录不存在: {path}')
-    requirement = path / 'req.txt'
-    if not requirement.is_file():
-        raise ValueError(f'自定义 case 缺少 req.txt: {path}')
+    requirement = next(
+        (candidate for candidate in (path / 'req.txt', path / 'requirement.md', path / 'requirement.txt')
+         if candidate.is_file()),
+        None,
+    )
+    if requirement is None:
+        raise ValueError(f'自定义 case 缺少 req.txt 或 requirement.md: {path}')
     with requirement.open(encoding='utf-8', newline='') as stream:
         description = stream.read()
     if not description.strip():
-        raise ValueError(f'自定义 case 的 req.txt 不能为空: {path}')
+        raise ValueError(f'自定义 case 的 {requirement.name} 不能为空: {path}')
     sources = sorted(source for source in path.glob('*.rs') if source.is_file())
     if len(sources) != 1:
         raise ValueError(f'自定义 case 目录需要且只能有一个 .rs 源码文件，当前有 {len(sources)} 个: {path}')

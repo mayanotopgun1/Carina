@@ -1,0 +1,8 @@
+{
+  "functions": [
+    {
+      "name": "_carina_core",
+      "body": "{\nlet ghost mut _carina_output_trace: Seq<u8> = Seq::empty();\nlet _carina_output_unit: () = {\n    proof {\n        assert(a * b <= 10000u32) by (nonlinear_arith)\n            requires 1 <= a && a <= 100u32, 1 <= b && b <= 100u32;\n        assert((a + b) * 2 <= 400u32) by (nonlinear_arith)\n            requires 1 <= a && a <= 100u32, 1 <= b && b <= 100u32;\n    }\n    let area = a * b;\n    let perimeter = (a + b) * 2;\n    let _carina_output_stmt_0: () = {\nlet _carina_output_arg_0_0 = (area);\nlet _carina_output_arg_0_1 = (perimeter);\nproof {\n    _carina_output_trace = _carina_output_trace + _carina_output::render(_carina_output_arg_0_0) + seq![32u8] + _carina_output::render(_carina_output_arg_0_1) + seq![10u8];\n    _carina_spec__carina_core::lemma_unsigned_decimal_eq_int_to_digits(area as int);\n    _carina_spec__carina_core::lemma_unsigned_decimal_eq_int_to_digits(perimeter as int);\n    assert(_carina_output::render(_carina_output_arg_0_0) == _carina_spec__carina_core::int_to_digits(area as int));\n    assert(_carina_output::render(_carina_output_arg_0_1) == _carina_spec__carina_core::int_to_digits(perimeter as int));\n    assert(_carina_output_trace == _carina_spec__carina_core::expected_output(a as int, b as int));\n}\n};;\n\n};\nGhost(_carina_output_trace)\n}"
+    }
+  ]
+}

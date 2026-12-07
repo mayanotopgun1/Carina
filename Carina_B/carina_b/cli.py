@@ -89,7 +89,6 @@ def _batch_main(args) -> int:
 
 
 def main(argv=None) -> int:
-    logging.basicConfig(level=logging.INFO, format='%(message)s')
     parser = argparse.ArgumentParser(prog='carina-b', description='Carina_B: given requirements → Verus specification → Verus verification')
     sub = parser.add_subparsers(dest='stage', required=True)
     batch = sub.add_parser('batch', help='按题目取样批处理，默认验证全部非 main 函数',
@@ -104,6 +103,7 @@ def main(argv=None) -> int:
     batch_cheat = batch.add_mutually_exclusive_group()
     batch_cheat.add_argument('--cheat', action='store_true', default=None)
     batch_cheat.add_argument('--no-cheat', dest='cheat', action='store_false')
+    batch.add_argument('--verbose', '-v', action='store_true', help='输出详细调试日志')
     for name in (*STAGES, 'save-example'):
         command = sub.add_parser(name)
         command.add_argument('--input', type=Path,
@@ -133,7 +133,19 @@ def main(argv=None) -> int:
                                   help='覆盖 run.config，开启 EX1 作弊修复')
             cheating.add_argument('--no-cheat', dest='cheat', action='store_false',
                                   help='覆盖 run.config，关闭 EX1 作弊修复')
+        command.add_argument('--verbose', '-v', action='store_true', help='输出详细调试日志')
+        command.add_argument('--json', dest='emit_json', action='store_true', help='在终端末尾额外输出完整 JSON 报告')
     args = parser.parse_args(argv)
+    verbose = bool(getattr(args, 'verbose', False))
+    emit_json = bool(getattr(args, 'emit_json', False))
+    logging.basicConfig(level=logging.INFO if verbose else logging.WARNING, format='%(message)s', force=True)
+    progress_logger = logging.getLogger('carina_b.progress')
+    progress_logger.setLevel(logging.INFO)
+    progress_logger.propagate = False
+    progress_logger.handlers.clear()
+    progress_handler = logging.StreamHandler(sys.stdout)
+    progress_handler.setFormatter(logging.Formatter('%(message)s'))
+    progress_logger.addHandler(progress_handler)
     if args.stage == 'batch':
         return _batch_main(args)
     new_run = getattr(args, 'new_run', None)
@@ -187,7 +199,7 @@ def main(argv=None) -> int:
         elif sample.function:
             print(f'验证范围：函数 {sample.function}（完整原程序保留在 .debug/program.rs）', flush=True)
         print(f'运行目录: {out}', flush=True)
-        if args.stage in {'verify', 'analyze'}:
+        if verbose and args.stage in {'verify', 'analyze'}:
             print('自动修复：' + ('EX1，最多 ' + str(args.cheat_iterations) + ' 轮'
                                if args.cheat else '关闭'), flush=True)
         if args.stage == 'save-example':
@@ -195,9 +207,10 @@ def main(argv=None) -> int:
             preserve_run_number(out)
             destination = save_example(out)
             print(f'已收藏到: {destination}', flush=True)
-            print(json.dumps({'stage': 'save-example', 'status': 'complete',
-                              'sample_id': sample.sample_id, 'example': str(destination)},
-                             ensure_ascii=False, indent=2))
+            if emit_json:
+                print(json.dumps({'stage': 'save-example', 'status': 'complete',
+                                  'sample_id': sample.sample_id, 'example': str(destination)},
+                                 ensure_ascii=False, indent=2))
             return 0
         if args.stage == 'analyze':
             result = run_pipeline(sample, out, repair_iterations=args.repair_iterations,
@@ -208,7 +221,6 @@ def main(argv=None) -> int:
                 if renamed != out:
                     out = renamed
                     result['run'] = str(out)
-                    print(f'结果目录已标记为: {out}', flush=True)
         elif args.stage == 'verify':
             result = run_stage(args.stage, sample, out, repair_iterations=args.repair_iterations,
                                cheat=args.cheat, cheat_iterations=args.cheat_iterations, **scope_options)
@@ -261,7 +273,8 @@ def main(argv=None) -> int:
                           detail_status=verification['status'], reason=verification['reason'])
             outcome_text = {'proved': '已证明提交的验证目标', 'unproved': '存在未证明的目标',
                             'inconclusive': '未形成验证结论'}[outcome]
-            print('执行：' + ('未完成' if execution == 'error' else '完成') + '；验证：' + outcome_text, flush=True)
+            if args.stage != 'analyze':
+                print('执行：' + ('未完成' if execution == 'error' else '完成') + '；验证：' + outcome_text, flush=True)
             exitcode = 1 if execution == 'error' else 0
             cheating = result.get('cheat_verification')
             if cheating is not None:
@@ -272,7 +285,8 @@ def main(argv=None) -> int:
                               cheat_reason=cheating['reason'], requirements_fidelity=False)
                 cheat_text = {'proved': '修改后的规约已证明', 'unproved': '仍有未证明目标',
                               'inconclusive': '未形成验证结论'}[cheating['verification_outcome']]
-                print('EX1 作弊修复：' + cheat_text + '；此结果不代表原需求已证明', flush=True)
+                if args.stage != 'analyze':
+                    print('EX1 作弊修复：' + cheat_text + '；此结果不代表原需求已证明', flush=True)
                 if cheating['execution_status'] == 'error':
                     report['status'] = 'failed'
                     exitcode = 1
@@ -282,45 +296,43 @@ def main(argv=None) -> int:
                     report.update(drift_verdict=drift.get('verdict'),
                                   drift_differences=drift.get('differences'),
                                   drift_report=str(out / 'agent5/drift.md'))
-                    print('Agent5 偏移分析：' + str(drift.get('verdict'))
-                          + '（差异 ' + str(drift.get('differences', 0)) + ' 项）', flush=True)
                 test_exec = result.get('test_verification')
                 if isinstance(test_exec, dict):
                     report.update(test_outcome=test_exec.get('outcome'),
                                   test_reason=test_exec.get('reason'),
                                   test_report=str(out / 'agent6/report.md'))
-                    print('Agent6 定向测试：' + str(test_exec.get('outcome'))
-                          + '（' + str(test_exec.get('reason', '')) + '）', flush=True)
                     _maybe_whisper(out, test_exec)
                 refinement = result.get('refinement')
                 if isinstance(refinement, dict) and refinement.get('triggered'):
                     report.update(refinement_status=refinement.get('status'),
                                   refinement_reason=refinement.get('reason'),
                                   refinement_report=str(out / 'agent7/report.md'))
-                    print('Agent7 双向夹逼：' + str(refinement.get('status'))
-                          + '（' + str(refinement.get('reason', '')) + '）', flush=True)
                     if refinement.get('status') == 'counterexample_found':
                         _maybe_whisper(out, {'outcome': 'counterexample_found'})
+                print('----------------------------------------', flush=True)
+                print(f'结果目录: {out}', flush=True)
                 fv = result.get('final_verdict')
                 if isinstance(fv, dict):
                     report.update(final_verdict=fv.get('verdict'),
                                   verdict_category=fv.get('category'),
                                   verdict_reason=fv.get('reason'),
                                   verdict_report=str(out / 'verdict.md'))
-                    print('最终裁决：' + str(fv.get('verdict_label', fv.get('verdict')))
+                    print('最终裁决: ' + str(fv.get('verdict_label', fv.get('verdict')))
                           + '｜' + str(fv.get('category_label', fv.get('category'))), flush=True)
+                else:
+                    print('验证状态: ' + str(verification['status']), flush=True)
                 usage = result.get('token_usage')
                 if isinstance(usage, dict) and usage.get('calls', 0) > 0:
                     report['token_usage'] = usage
-                    cost_str = f"，费用约 {usage['cost']}" if usage.get('cost') else ''
+                    cost_str = f"｜约 {usage['cost']}" if usage.get('cost') else ''
                     print(
-                        f"Token 消耗：共 {usage['calls']} 次调用，合计 {usage['total_tokens']:,} tokens"
-                        f"（其中思考 {usage.get('reasoning_tokens', 0):,}）{cost_str}",
+                        f"总计消耗: {usage['total_tokens']:,} tokens{cost_str}",
                         flush=True,
                     )
         elif args.stage == 'analyze' and result.get('run_status') != 'complete':
             exitcode = 1
-        print(json.dumps(report, ensure_ascii=False, indent=2))
+        if emit_json:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
         return exitcode
     except (Exception, KeyboardInterrupt) as exc:
         print(f'Carina_B 未完成: {type(exc).__name__}: {exc}', file=sys.stderr)

@@ -1,0 +1,10 @@
+{
+  "functions": [
+    {
+      "name": "call",
+      "spec": "pub open spec fn int_to_bytes(n: int) -> Seq<u8>\n    recommends n >= 1\n    decreases n\n{\n    if n < 10 {\n        seq![(n + 48) as u8]\n    } else {\n        int_to_bytes(n / 10).add(seq![(n % 10 + 48) as u8])\n    }\n}\n\npub open spec fn satisfies_condition(i: int) -> bool\n    recommends i >= 1\n{\n    i % 3 == 0 || i % 10 == 3\n}\n\npub open spec fn build_output(n: int, i: int) -> Seq<u8>\n    recommends 1 <= i <= n + 1\n    decreases n + 1 - i\n{\n    if i > n {\n        seq![10u8]\n    } else if satisfies_condition(i) {\n        seq![32u8].add(int_to_bytes(i)).add(build_output(n, i + 1))\n    } else {\n        build_output(n, i + 1)\n    }\n}\n\npub open spec fn expected_output(n: int) -> Seq<u8>\n    recommends n >= 3\n{\n    build_output(n, 1)\n}\n\npub proof fn render_eq_int_to_bytes(i: int)\n    requires i >= 1\n    ensures _carina_output::unsigned_decimal(i as nat) == int_to_bytes(i)\n    decreases i\n{\n    if i < 10 {\n    } else {\n        render_eq_int_to_bytes(i / 10);\n    }\n}",
+      "contract": "requires\n    3 <= n && (n as int) <= 10000,\nensures\n    result@ == _carina_spec_call::expected_output(n as int),",
+      "attributes": []
+    }
+  ]
+}

@@ -4,9 +4,9 @@
 
 [OBJECTIVE]
 
-1. **忠实性**：以题目需求为正确行为的依据，完整表达合法输入、正确结果及需求规定的中间性质。
-2. **抽象性**：程序中的输入、结果和状态用含义明确的英文 `snake_case` 符号表示，占位符写成 `{{symbol}}`。
-3. **完整性**：数学定义表达相关概念，`requires`、`ensures` 及需要的中间注解表达实际要验证的性质。
+1. **忠实性**：以题目需求为正确行为的依据，完整表达合法输入与正确结果。
+2. **抽象性**：程序中的输入与结果用含义明确的英文 `snake_case` 符号表示，占位符写成 `{{symbol}}`。
+3. **完整性**：数学定义表达相关概念，`requires` 和 `ensures` 表达实际要验证的性质。
 
 [INPUT]
 
@@ -15,9 +15,8 @@
 
 [OUTPUT]
 
-1. 返回合法 JSON：`{"spec": "...", "contract": "...", "concept_mapping": [{"concept": "需求概念", "spec_symbols": ["input_value"]}], "annotations": [], "attributes": []}`。
-2. `spec` 填写 `pub open spec fn` 等数学定义，使用普通数学形参及 `int`、`nat`、`Seq` 等数学类型（注意：Verus 中 `spec fn` 不得使用 `requires`/`ensures`，需要前置提示时用 `recommends`，递归定义必须包含 `decreases`；比较运算符 `<` 左侧进行 `as` 转换时须加括号如 `((x) as int) < y`）；无需辅助定义时填写空字符串。
+1. 返回合法 JSON：`{"spec": "...", "contract": "...", "concept_mapping": [{"concept": "需求概念", "spec_symbols": ["input_value"]}], "attributes": []}`。
+2. `spec` 填写 `pub open spec fn` 等数学定义，使用普通数学形参及 `int`、`nat`、`Seq` 等数学类型（Verus 中 `spec fn` 使用 `recommends` 表达前置提示，递归定义须包含 `decreases`，`<` 左侧的 `as` 转换加括号如 `((x) as int) < y`）；无需辅助定义时填写空字符串。
 3. `contract` 填写完整的抽象函数合约：`requires` 表达合法输入，`ensures` 表达正确结果。引用数学定义采用 `{{spec}}::数学函数名`，实际程序对象使用 `{{symbol}}` 占位符，例如 `ensures {{result}} == {{spec}}::expected({{input_value}}),`。
-4. `concept_mapping` 说明占位符的需求含义，`spec_symbols` 填写占位符名称，省略大括号；`{{spec}}` 专指数学定义的模块（严禁将 `"spec"` 列入 `spec_symbols`）。
-5. `annotations` 填写需求规定的中间检查，每项包含 `kind`、`text` 和 `description`；`kind` 为 `proof` 或 `invariant`，`text` 填写使用占位符的 `assert(...)`、`proof { ... }` 或循环不变量条款，`description` 简述该性质的含义；无需中间检查时填写 `[]`。
-6. `attributes` 填写所需的 Verus 证明属性，无需时填写 `[]`。标准输出使用 UTF-8 字节序列 `Seq<u8>` 表达，包括空格和换行，换行的字节值为 `10`。
+4. `concept_mapping` 说明合约中每个 `{{symbol}}` 占位符的需求含义，`spec_symbols` 省略大括号（`{{spec}}` 为数学模块保留符，无需列入）。
+5. `attributes` 填写所需的 Verus 证明属性，无需时填写 `[]`。标准输出使用 UTF-8 字节序列 `Seq<u8>` 表达，换行字节值为 `10`。

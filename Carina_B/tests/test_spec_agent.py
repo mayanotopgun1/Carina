@@ -99,21 +99,20 @@ class SpecAgentTests(unittest.TestCase):
         self.assertEqual(payload['spec'], first['spec'])
         self.assertEqual(payload['concept_mapping'], first['concept_mapping'])
         self.assertTrue(payload['source'].startswith('1 | '))
-        self.assertIn('sites', payload)
+        self.assertNotIn('sites', payload)
         self.assertEqual(payload['goals'], [
             {'id': 'contract.requires.0', 'kind': 'requires',
              'text': '{{spec}}::valid_input({{input_value}})'},
             {'id': 'contract.ensures.0', 'kind': 'ensures',
              'text': '{{spec}}::identity({{input_value}}, {{returned_value}})'}])
-        self.assertEqual(set(schema['required']), {'bindings', 'locations'})
-        for optional in ('spec', 'attributes', 'rewrites', 'annotations', 'decreases'):
+        self.assertEqual(set(schema['required']), {'bindings'})
+        for optional in ('spec', 'contract', 'attributes', 'excluded'):
             self.assertIn(optional, schema['properties'])
-        for forbidden in ('contract', 'concept_mapping', 'source'):
+        for forbidden in ('body', 'locations', 'rewrites', 'annotations', 'concept_mapping', 'source'):
             self.assertNotIn(forbidden, schema['properties'])
 
     def test_round2_rejects_wholesale_replacement_of_the_goal_list_or_implementation(self):
         for field, value in (
-                ('contract', 'requires false, ensures true,'),
                 ('concept_mapping', []), ('goals', []),
                 ('source', 'fn copy(actual: i32) -> i32 { 0 }')):
             first = self.first()
@@ -124,51 +123,41 @@ class SpecAgentTests(unittest.TestCase):
                                         first, 'fn copy(actual: i32) -> i32 { actual }')
             self.assertEqual(first, self.first())
 
-    def test_round2_repairs_verus_text_and_records_the_unchanged_round1_goals(self):
+    def test_round2_adapts_contract_and_applies_guarded_body_proof(self):
         source = 'fn copy(actual: i32) -> i32 { actual }'
         first = self.first()
-        first['contract'] = first['contract'].replace('{{spec}}::valid_input', 'valid_input')
-        first['annotations'] = [{
-            'kind': 'proof', 'text': 'assert({{input_value}} >= 0);',
-            'description': 'Check the nonnegative input.',
-        }]
         original = copy.deepcopy(first)
-        response = self.bindings()
-        response.update(
-            spec=self.SPEC.replace('fn identity(', 'fn same_value('),
-            attributes=['#[verifier::nonlinear]'],
-            rewrites=[
-                {'target': 'contract.requires.0', 'text': '{{spec}}::valid_input({{input_value}})'},
-                {'target': 'contract.ensures.0', 'text': '{{spec}}::same_value({{input_value}}, {{returned_value}})'},
-                {'target': 'annotation:0', 'text': 'assert(0 <= {{input_value}});'},
-            ],
-            locations=[{'annotation': 0, 'site': 'copy.entry'}],
-            annotations=[{'site': 'copy.entry', 'kind': 'proof', 'text': 'assert(actual < 10);'}],
-        )
+        response = {
+            'bindings': self.bindings()['bindings'],
+            'spec': self.SPEC.replace('fn identity(', 'fn same_value('),
+            'contract': 'requires {{spec}}::valid_input({{input_value}}),\nensures {{spec}}::same_value({{input_value}}, {{returned_value}}),',
+            'attributes': ['#[verifier::nonlinear]'],
+            'body': '{ assert(actual < 10); actual }',
+        }
         client, _calls = self.client(first=first, response=response)
         result = SpecAgent(client).round2({'requirement': 'Return the input.'}, {'name': 'copy'}, first, source)
 
         self.assertEqual(first, original)
         self.assertEqual(result['spec'], response['spec'])
         self.assertEqual(result['attributes'], response['attributes'])
-        self.assertEqual(result['binding'], response)
+        self.assertEqual(result['body'], response['body'])
         self.assertIn('_carina_spec_copy::valid_input((actual as int))', result['contract'])
         self.assertIn('_carina_spec_copy::same_value((actual as int), (result as int))', result['contract'])
-        goals = {goal['target']: goal for goal in result['goals']}
-        self.assertEqual(set(goals), {'contract.requires.0', 'contract.ensures.0', 'annotation:0'})
-        self.assertEqual(goals['contract.requires.0']['template'], 'valid_input({{input_value}})')
-        self.assertEqual(goals['annotation:0']['template'], first['annotations'][0]['text'])
-        for rewrite in response['rewrites']:
-            self.assertEqual(goals[rewrite['target']]['rewritten_template'], rewrite['text'])
-            self.assertEqual(goals[rewrite['target']]['status'], 'bound')
 
         specification = {'functions': [result]}
         base = compose_verus(source, specification)
         rendered = apply_initial_annotations(base, specification)
         self.assertIn('{ actual }', base)
-        self.assertIn('assert(0 <= (actual as int));', rendered)
         self.assertIn('assert(actual < 10);', rendered)
-        self.assertEqual(strip_annotations(rendered), base)
+
+    def test_round2_rejects_body_that_changes_executable_code_or_cheats(self):
+        source = 'fn copy(actual: i32) -> i32 { actual }'
+        for bad_body in ('{ actual + 1 }', '{ assume(false); actual }'):
+            response = {'bindings': self.bindings()['bindings'], 'body': bad_body}
+            client, _calls = self.client(first=self.first(), response=response)
+            with self.subTest(bad_body=bad_body), self.assertRaises((ValueError, Exception)):
+                SpecAgent(client).round2({'requirement': 'Return the input.'}, {'name': 'copy'},
+                                         self.first(), source)
 
     def test_round2_request_mutation_cannot_change_frozen_contract_or_definitions(self):
         first = self.first()
@@ -197,25 +186,19 @@ class SpecAgentTests(unittest.TestCase):
         result['concept_mapping'][0]['concept'] = 'Caller-local edit'
         self.assertEqual(first, original)
 
-    def test_round2_selects_a_registered_position_and_preserves_unchanged_proof_text(self):
+    def test_round2_accepts_direct_body_proof_without_sites(self):
         first = self.first()
-        first['annotations'] = [{
-            'kind': 'proof', 'text': 'assert({{input_value}} >= 0);',
-            'description': 'Check the requirement-derived lower bound at the available input state.',
-        }]
-        response = self.bindings()
-        response['locations'] = [{'annotation': 0, 'site': 'copy.entry'}]
+        response = {
+            'bindings': self.bindings()['bindings'],
+            'body': '{ proof { assert(actual >= 0); } actual }',
+        }
         client, calls = self.client(first=first, response=response)
         result = SpecAgent(client).run_function(
             {'requirement': 'Return the supplied nonnegative integer.'}, {'name': 'copy'},
             'fn copy(actual: i32) -> i32 { actual }')
-        self.assertEqual(result['annotations'], [{
-            'site': 'copy.entry', 'kind': 'proof', 'text': 'assert((actual as int) >= 0);'}])
+        self.assertEqual(result['body'], response['body'])
         self.assertEqual(result['unbound'], [])
-        self.assertEqual(calls[1][3]['annotations'], first['annotations'])
-        self.assertTrue(any(site['id'] == 'copy.entry' and site['line'] == 1
-                            for site in calls[1][3]['sites']))
-        self.assertEqual(first['annotations'][0]['text'], 'assert({{input_value}} >= 0);')
+        self.assertNotIn('sites', calls[1][3])
 
     def test_round1_response_is_not_shared_with_the_model_client(self):
         raw = self.first()
@@ -369,8 +352,7 @@ class SpecAgentTests(unittest.TestCase):
         self.assertIn('r#"keep /* also string */"#', sent_source)
         self.assertEqual(len(sent_source.splitlines()), len(source.splitlines()))
         self.assertIn('4 | fn copy(actual: i32) -> i32 {', sent_source)
-        for site in calls[0][3]['sites']:
-            self.assertNotIn('trailing hint', site['context'])
+        self.assertNotIn('sites', calls[0][3])
 
 
 if __name__ == '__main__':

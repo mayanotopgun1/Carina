@@ -1,0 +1,73 @@
+{
+  "unit": "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run10/agent3/EX1/syntax_round1/verification.rs",
+  "log": "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run10/agent3/EX1/syntax_round1/verification.log",
+  "proof_scope": "cheat_contracts",
+  "program_proved": false,
+  "proven": true,
+  "counts": {
+    "verified": 5,
+    "proved": 5,
+    "errors": 0,
+    "total": 5
+  },
+  "output_support": {
+    "module": "_carina_output",
+    "path": "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run10/agent3/EX1/syntax_round1/_carina_output.rs",
+    "sha256": "ef3396c40c867b92df62b92cb2580144c2e469d3ed2e94387f36339b2381517b"
+  },
+  "status": "proved",
+  "execution_status": "complete",
+  "verification_outcome": "proved",
+  "reason": "Verus 已证明本次提交的验证目标；整程序需求是否成立仍取决于合约覆盖范围",
+  "command": [
+    "/data7/laix/allStudy/261207_Carina/Carina_B/.tools/verus",
+    "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run10/agent3/EX1/syntax_round1/verification.rs",
+    "--crate-type",
+    "lib"
+  ],
+  "returncode": 0,
+  "duration_seconds": 1.565811,
+  "contracted_functions": [
+    "call"
+  ],
+  "scope": "generated_function_contracts",
+  "input_modified": false,
+  "excluded_functions": [
+    "main"
+  ],
+  "verified_functions": [
+    "call"
+  ],
+  "binding_coverage": {
+    "complete": true,
+    "all_goals_covered": true,
+    "scope": "selected_function_goals",
+    "bound": {
+      "contract.requires.0": [
+        "call"
+      ],
+      "contract.ensures.0": [
+        "call"
+      ]
+    },
+    "unbound": [],
+    "outside_scope": [],
+    "excluded": [],
+    "reason": ""
+  },
+  "input_sha256": "bfb733bdd82d8f57bf036b3007123b4895176c27a0ce231721ee43d5b99b3fcb",
+  "verification_mode": "cheat",
+  "cheat_mode": true,
+  "requirements_fidelity": false,
+  "whole_program_requirement_proved": false,
+  "cheat": {
+    "strategy": "EX1",
+    "label": "作弊修复",
+    "iterations": 1,
+    "max_iterations": 3,
+    "applied": true,
+    "decision": "agent3/EX1/syntax_round1/repair_syntax.json",
+    "stop_reason": "proved",
+    "syntax_fixes": 1
+  }
+}

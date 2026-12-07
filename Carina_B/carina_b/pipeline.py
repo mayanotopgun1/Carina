@@ -21,6 +21,7 @@ from .verifier import classify_verification
 
 AGENTS = Path(__file__).resolve().parents[1] / 'arifact/agent'
 logger = logging.getLogger(__name__)
+progress = logging.getLogger('carina_b.progress')
 
 
 def resources(name: str):
@@ -503,7 +504,7 @@ def run_stage(stage: str, sample: Sample, out: Path, client: Optional[Any] = Non
         for function in functions:
             path = out / '.debug/spec_functions' / (function['name'] + '.json')
             result = stage_checkpoint(path,
-                                {'protocol': 'editable-binding-v3', 'sample_id': req['sample_id'],
+                                {'protocol': 'direct-body-binding-v4', 'sample_id': req['sample_id'],
                                  'requirement': req['requirement'], 'round1': first,
                                  'function': function, 'source': binding_source,
                                  'output_trace': trace.functions.get(function['name']), 'llm': llm_identity},
@@ -512,6 +513,7 @@ def run_stage(stage: str, sample: Sample, out: Path, client: Optional[Any] = Non
                                     output_trace=trace.functions.get(current['name'])),
                                 [SPEC_PROMPT2, SPEC_SCHEMA2,
                                  Path(__file__).with_name('spec_bindings.py'),
+                                 Path(__file__).with_name('body_guard.py'),
                                  Path(__file__).with_name('contract_goals.py'),
                                  Path(__file__).with_name('binding_scope.py')])
             results.append(result)
@@ -985,15 +987,77 @@ def run_pipeline(sample: Sample, out: Optional[Path] = None, client: Optional[An
     if continuing:
         logger.info('继续未完成流程：保留已完成阶段的结果')
     from .llm import LLMError
+    stage_titles = {
+        'agent1': '[阶段 1/7] Agent1 需求拆解',
+        'agent2': '[阶段 2/7] Agent2 规约生成',
+        'verify': '[阶段 3/7] Verus 验证与 EX1',
+        'agent4': '[阶段 4/7] Agent4 规约回译',
+        'agent5': '[阶段 5/7] Agent5 偏移审查',
+        'agent6': '[阶段 6/7] Agent6 定向测试',
+        'agent7': '[阶段 7/7] Agent7 二次闭环',
+    }
+    def _stage_result_text(stage_name: str, out_dir: Path, stage_result: Any) -> str:
+        if stage_name == 'agent1':
+            return '正常'
+        if stage_name == 'agent2':
+            if isinstance(stage_result, dict) and stage_result.get('status') == 'unsupported':
+                return 'unsupported（' + str(stage_result.get('reason', '')) + '）'
+            cov = stage_result.get('binding_coverage') if isinstance(stage_result, dict) else None
+            if isinstance(cov, dict) and isinstance(cov.get('bound'), dict):
+                bound_n = sum(bool(v) for v in cov['bound'].values())
+                unbound_n = len(cov.get('unbound', []))
+                return f'正常（已绑定 {bound_n} 项，待对应 {unbound_n} 项）' if unbound_n else f'正常（已绑定 {bound_n} 项）'
+            return '正常'
+        if stage_name == 'verify':
+            if isinstance(stage_result, dict):
+                init_st = stage_result.get('status', 'unknown')
+                cheat_path = out_dir / 'agent3/EX1/verification.json'
+                if cheat_path.is_file():
+                    cheat_st = read_json(cheat_path).get('status', 'unknown')
+                    return f'初验 {init_st} → EX1 最终 {cheat_st}'
+                return f'初验 {init_st}'
+            return '完成'
+        if stage_name == 'agent4':
+            return '正常'
+        if stage_name == 'agent5':
+            if isinstance(stage_result, dict):
+                verdict = stage_result.get('verdict', 'unknown')
+                diffs = len(stage_result.get('differences', []))
+                return f'{verdict}（差异 {diffs} 项）'
+            return '正常'
+        if stage_name == 'agent6':
+            if isinstance(stage_result, dict):
+                outcome = stage_result.get('outcome', 'unknown')
+                summary = stage_result.get('summary') or {}
+                total = summary.get('total', 0)
+                ce = summary.get('counterexamples', 0)
+                if outcome == 'skipped':
+                    return 'skipped'
+                if outcome == 'counterexample_found':
+                    return f'counterexample_found（反例 {ce}/{total}）'
+                if total:
+                    return f'{outcome}（通过 {summary.get("passed", 0)}/{total}）'
+                return str(outcome)
+            return '正常'
+        if stage_name == 'agent7':
+            if isinstance(stage_result, dict):
+                return str(stage_result.get('status', 'unknown'))
+            return '正常'
+        return '完成'
+
     for stage in core_stages:
+        progress.info('%s ...', stage_titles[stage])
         try:
-            run_stage(stage, sample, out, client, repair_iterations=repair_iterations,
-                      cheat=cheat, cheat_iterations=cheat_iterations, exclude_main=exclude_main,
-                      **continuation)
+            stage_res = run_stage(stage, sample, out, client, repair_iterations=repair_iterations,
+                                  cheat=cheat, cheat_iterations=cheat_iterations, exclude_main=exclude_main,
+                                  **continuation)
+            progress.info('  -> %s', _stage_result_text(stage, out, stage_res))
         except LLMError as exc:
             if stage == 'verify' and post_stages and (out / 'agent2/verification.json').is_file():
                 logger.warning('EX1 修复阶段出现模型格式或请求异常，按 Best-Effort 保留已有规约继续后续阶段：%s', exc)
+                progress.info('  -> EX1 异常（按 Best-Effort 继续后续阶段）')
             else:
+                progress.info('  -> 失败: %s', exc)
                 raise
     if post_stages:
         mid_summary = _summary(sample, out)
@@ -1004,14 +1068,18 @@ def run_pipeline(sample: Sample, out: Optional[Path] = None, client: Optional[An
         latest_spec = _default_translation_spec_path(out)
         if verify_failed:
             logger.info('验证阶段出现工具执行异常，跳过 agent4/agent5/agent6')
+            progress.info('[阶段 4-7] 跳过（验证阶段执行异常）')
         elif not _has_translatable_contract(latest_spec):
             logger.info('当前无可回译的函数合约，跳过 agent4/agent5/agent6')
+            progress.info('[阶段 4-7] 跳过（无可回译的函数合约）')
         else:
             # Best-Effort: even if Verus/EX1 did not reach proved, still
             # back-translate the latest spec, analyze drift, and run Agent6 tests.
             for stage in post_stages:
-                run_stage(stage, sample, out, client, exclude_main=exclude_main,
-                          **continuation)
+                progress.info('%s ...', stage_titles[stage])
+                stage_res = run_stage(stage, sample, out, client, exclude_main=exclude_main,
+                                      **continuation)
+                progress.info('  -> %s', _stage_result_text(stage, out, stage_res))
     result = _summary(sample, out)
     result.update(run_status='failed' if _execution_failed({**result['verification'],
                   'cheat_verification': result.get('cheat_verification')}) else 'complete', run=str(out))

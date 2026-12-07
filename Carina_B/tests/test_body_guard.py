@@ -127,6 +127,58 @@ class BodyGuardTests(unittest.TestCase):
         with self.assertRaisesRegex(SourceError, '改动了原程序可执行代码'):
             verify_function_body(original, deleted_trace, '_carina_core')
 
+    def test_allows_proofs_alongside_output_trace_and_blocks_trace_tampering(self):
+        original = """{
+    let ghost mut _carina_output_trace: Seq<u8> = Seq::empty();
+    for i in 1..n + 1 {
+        let _carina_output_stmt_0: () = {
+            let _carina_output_arg_0_0 = (i);
+            proof {
+                _carina_output_trace = _carina_output_trace + seq![32u8] + _carina_output::render(_carina_output_arg_0_0);
+            }
+        };;
+    }
+    Ghost(_carina_output_trace)
+}"""
+        annotated = """{
+    let ghost mut _carina_output_trace: Seq<u8> = Seq::empty();
+    let ghost mut partial: Seq<u8> = Seq::empty();
+    let ghost init_snap = _carina_output_trace;
+    for i in 1..n + 1
+        invariant
+            1 <= i <= n + 1,
+            _carina_output_trace == partial,
+    {
+        let _carina_output_stmt_0: () = {
+            let _carina_output_arg_0_0 = (i);
+            proof {
+                _carina_output_trace = _carina_output_trace + seq![32u8] + _carina_output::render(_carina_output_arg_0_0);
+                _carina_spec_call::partial_output_step(partial, i);
+                partial = _carina_output_trace;
+                assert(_carina_output_trace == partial);
+            }
+        };;
+    }
+    proof {
+        assert(_carina_output_trace == partial);
+    }
+    Ghost(_carina_output_trace)
+}"""
+        verify_function_body(original, annotated, 'call')
+
+        # Tampering with `_carina_output_trace` declaration must be rejected.
+        tampered_init = original.replace('Seq::empty()', 'seq![10u8]')
+        with self.assertRaisesRegex(SourceError, '改动了原程序可执行代码'):
+            verify_function_body(original, tampered_init, 'call')
+
+        # Sneaking an extra `_carina_output_trace = ...` assignment in a proof block must be rejected.
+        forged_update = original.replace(
+            'Ghost(_carina_output_trace)',
+            'proof { _carina_output_trace = seq![10u8]; }\n    Ghost(_carina_output_trace)',
+        )
+        with self.assertRaisesRegex(SourceError, '改动了原程序可执行代码'):
+            verify_function_body(original, forged_update, 'call')
+
     def test_user_variable_named_decreases_in_while_head_is_preserved(self):
         original = """{
     let mut decreases = n;

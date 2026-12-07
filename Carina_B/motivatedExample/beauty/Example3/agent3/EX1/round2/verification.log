@@ -1,0 +1,15 @@
+verification results:: 7 verified, 2 errors
+error: assertion failed
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/round2/verification.rs:56:20
+   |
+56 |             assert(_carina_spec_pow::MOD() * _carina_spec_pow::MOD() <= 0x7fff_ffff_ffff_ffff) by (nonlinear_arith);
+   |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ assertion failed
+
+error: assertion failed
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/round2/verification.rs:65:20
+   |
+65 |             assert(_carina_spec_pow::MOD() * _carina_spec_pow::MOD() <= 0x7fff_ffff_ffff_ffff) by (nonlinear_arith);
+   |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ assertion failed
+
+error: aborting due to 2 previous errors
+

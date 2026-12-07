@@ -44,7 +44,7 @@ class CheatCLITests(unittest.TestCase):
     def invoke(self, *args):
         stdout, stderr = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-            code = main(list(args))
+            code = main([*args, '--json'])
         output = stdout.getvalue()
         result = json.loads(output[output.index('\n{') + 1:])
         self.assertEqual(stderr.getvalue(), '')
@@ -167,6 +167,33 @@ class CheatCLITests(unittest.TestCase):
         self.assertEqual(report['verification_outcome'], 'inconclusive')
         self.assertEqual(report['detail_status'], 'spec_error')
         self.assertEqual(report['cheat_verification_outcome'], 'proved')
+
+    def test_analyze_default_output_is_concise_without_json_dump(self):
+        result = {
+            'run_status': 'complete',
+            'verification': self.verification('proved'),
+            'final_verdict': {
+                'verdict': 'consistent',
+                'verdict_label': '满足需求（consistent）',
+                'category': 'case_1_proved_consistent',
+                'category_label': '① 形式化验证通过，且规约与原需求一致',
+                'reason': 'ok',
+            },
+            'token_usage': {
+                'calls': 5, 'total_tokens': 12376, 'cost': '¥0.2568',
+                'by_agent': {'agent1': {'calls': 1, 'total_tokens': 941}},
+            },
+        }
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with patch('Carina_B.carina_b.cli.run_pipeline', return_value=result):
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                code = main(['analyze'])
+        self.assertEqual(code, 0)
+        out = stdout.getvalue()
+        self.assertIn('最终裁决: 满足需求（consistent）｜① 形式化验证通过，且规约与原需求一致', out)
+        self.assertIn('总计消耗: 12,376 tokens｜约 ¥0.2568', out)
+        self.assertNotIn('"by_agent"', out)
+        self.assertNotIn('\n{', out)
 
     def test_negative_repair_budgets_are_rejected_before_selecting_a_case(self):
         for option in ('--iter', '--cheat-iter'):

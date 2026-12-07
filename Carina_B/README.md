@@ -161,7 +161,7 @@ DeepSeek 直连与 DMX 共用 `DEEPSEEK_MODEL`，Kimi 使用 `KIMI_MODEL`。
 python Carina_B/carina_b.py analyze --input dataset/CodeNet_Rust/records.jsonl --row 0
 ```
 
-逐阶段命令见根目录 [COMMAND.md](../COMMAND.md)。也支持 `python -m Carina_B`。
+逐阶段命令见 [COMMAND.md](COMMAND.md)。也支持 `python -m Carina_B`。
 `verify`、完整流程 `analyze` 和 `batch` 当前只使用 EX1。`--iter N` 表示 EX1 的最大修复轮数，初验不计入；正整数会开启 EX1，`--no-cheat` 可显式关闭，`--iter 0` 只做初验。省略轮数时读取配置中的 `cheat_enabled` 和 `cheat_iterations`。旧普通修复字段 `iterations` 不会通过 CLI 启用 PS。
 
 沿用当前配置，先初验，未证明或出现规约错误时直接执行最多两轮 EX1：

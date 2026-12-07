@@ -48,6 +48,7 @@ from .verdict import is_case3_candidate
 from .verifier import classify_verification, compose_verus
 
 logger = logging.getLogger(__name__)
+progress = logging.getLogger('carina_b.progress')
 
 
 def _compact_spec_view(view: Mapping[str, Any]) -> List[Dict[str, str]]:
@@ -231,6 +232,7 @@ def run_refinement(
         return checkpoint(out, path, inputs, op, resources)
 
     logger.info('[Agent7 双向夹逼] Step 1：研判偏移成因并深挖差集反例')
+    progress.info('  .. Step 1: 研判偏移并构造二轮差集测试')
     plan = ckpt(
         agent7_dir / 'plan.json',
         {'sample_id': sample_id, 'materials': plan_materials, 'llm': stage_identity(client, 'agent7-plan-hunt')},
@@ -327,6 +329,7 @@ def run_refinement(
         round_dir = agent7_dir / 'tighten' / f'round{iteration}'
         round_dir.mkdir(parents=True, exist_ok=True)
         logger.info('[Agent7 双向夹逼] Step 2：锚点规约收紧 第 %d/%d 轮', iteration, max_iterations)
+        progress.info('  .. Step 2: 规约收紧 第 %d/%d 轮', iteration, max_iterations)
 
         decision = ckpt(
             round_dir / 'tighten_decision.json',

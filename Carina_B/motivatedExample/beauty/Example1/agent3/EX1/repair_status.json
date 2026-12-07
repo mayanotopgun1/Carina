@@ -1,0 +1,11 @@
+{
+  "cheat": {
+    "strategy": "EX1",
+    "label": "作弊修复",
+    "iterations": 1,
+    "max_iterations": 3,
+    "applied": true,
+    "decision": "agent3/EX1/round1/repair_EX1.json",
+    "stop_reason": "proved"
+  }
+}

@@ -374,6 +374,11 @@ class DMXBackendTests(unittest.TestCase):
             self.assertEqual(body["max_tokens"], 8192)
             self.assertEqual(body["response_format"], {"type": "json_object"})
 
+    def test_extract_json_prefers_fenced_block_when_prose_contains_braces(self):
+        raw = '分析：`{{n}}` 绑定到 `n`。\n\n```json\n{"bindings": [{"symbol": "n", "expression": "n"}]}\n```\n'
+        parsed = llm.LLMClient._extract_json(raw)
+        self.assertEqual(parsed, {"bindings": [{"symbol": "n", "expression": "n"}]})
+
 
 if __name__ == "__main__":
     unittest.main()

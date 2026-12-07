@@ -7,8 +7,8 @@ Carina 包含两条基于 LLM 的规约生成与形式化验证流程：
 | [Carina_A](Carina_A/README.md) | C 源码 → 依赖补全 → 意图恢复 → ACSL 规约 | Frama-C |
 | [Carina_B](Carina_B/README.md) | Rust 源码与给定需求 → 需求拆解与变量对应 → Verus 规约 → 迭代修复 | Verus |
 
-逐条可复制的运行命令见 [COMMAND.md](COMMAND.md)，设计记录见
-[IDEA.md](IDEA.md) 与 [SYSTEM.md](SYSTEM.md)。Python 环境使用 3.8 或更高版本。
+逐条可复制的运行命令分别见 [Carina_A/COMMAND.md](Carina_A/COMMAND.md) 与 [Carina_B/COMMAND.md](Carina_B/COMMAND.md)，Carina_A 设计记录见
+[Carina_A/IDEA.md](Carina_A/IDEA.md) 与 [Carina_A/SYSTEM.md](Carina_A/SYSTEM.md)。Python 环境使用 3.8 或更高版本。
 
 API 密钥通过环境变量或本地 `API/.env` 配置，字段示例见
 [API/.env.example](API/.env.example)。真实密钥不进入版本库。

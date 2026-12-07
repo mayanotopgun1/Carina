@@ -8,9 +8,9 @@ import re
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
 
+from Carina_B.carina_b.body_guard import extract_function_bodies, verify_function_body
 from Carina_B.carina_b.llm import LLMError
 from Carina_B.carina_b.inventory import SourceError, inspect_source, spec_namespace, strip_comments
-from Carina_B.carina_b.proof_annotations import discover_sites
 from Carina_B.carina_b.spec_bindings import (
     bind_specification, required_symbols, specification_goals, validate_abstract_spec,
 )
@@ -37,12 +37,14 @@ def _read(path: Path) -> str:
 def validate_spec(value: Mapping[str, Any]) -> None:
     """Accept saved legacy groups and locally assembled binding results."""
     fields = {"spec", "contract", "attributes"}
-    optional = {"concept_mapping", "binding", "annotations", "unbound", "goals", "excluded"}
+    optional = {"concept_mapping", "binding", "annotations", "unbound", "goals", "excluded", "body"}
     if (not isinstance(value, dict) or not fields.issubset(value)
             or set(value) - fields - optional):
         raise ValueError("specification requires spec, contract and attributes with supported binding metadata")
     if not isinstance(value["spec"], str) or not isinstance(value["contract"], str):
         raise ValueError("spec and contract must be text")
+    if "body" in value and not isinstance(value["body"], str):
+        raise ValueError("body must be text")
     if "concept_mapping" in value:
         _validate_concept_mapping(value["concept_mapping"])
     validate_function_attributes(value['attributes'])
@@ -163,22 +165,8 @@ class SpecAgent:
         frozen = copy.deepcopy(dict(round1))
         _validate_round1(frozen)
         target = _target(function, code)
-        try:
-            sites = discover_sites(code, [target['name']])
-        except SourceError as exc:
-            # Keep the complete goals when a source boundary cannot be located.
-            # The binding response can explicitly leave those positions unset.
-            logger.warning('无法登记 %s 的证明插入位置：%s', target['name'], exc)
-            sites = []
+        base_body = extract_function_bodies(code, [target['name']])[target['name']]
         display_code = strip_comments(code)
-        public_sites = []
-        for site in sites:
-            item = copy.deepcopy(site)
-            if isinstance(item.get("context"), str):
-                cleaned = strip_comments(item["context"]).strip()
-                if cleaned:
-                    item["context"] = cleaned
-            public_sites.append(item)
         payload = {
             "requirement": _requirement(requirement),
             "source": '\n'.join(str(number) + ' | ' + line
@@ -186,14 +174,15 @@ class SpecAgent:
             "target": copy.deepcopy(target),
             **copy.deepcopy(frozen),
             "spec_namespace": spec_namespace(target["name"]),
-            "sites": public_sites,
             "goals": specification_goals(frozen),
         }
         if output_trace is not None:
             payload["output_trace"] = copy.deepcopy(dict(output_trace))
         def apply_response(value):
             _normalize_round2(value, frozen)
-            specification = bind_specification(frozen, value, target['name'], sites)
+            if isinstance(value, Mapping) and 'body' in value:
+                verify_function_body(base_body, value['body'], target['name'])
+            specification = bind_specification(frozen, value, target['name'], [])
             validate_contract_binding_scope(value, frozen, code, target['name'])
             validate_spec({key: data for key, data in specification.items() if key != 'name'})
             return specification

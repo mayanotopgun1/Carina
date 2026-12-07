@@ -1,0 +1,36 @@
+verification results:: 0 verified, 1 errors
+note: function body check: not all errors may have been reported; rerun with a higher value for --multiple-errors to find other potential errors in this function
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run5/agent2/verification.rs:55:1
+   |
+55 | fn find(n: i32, v: i32) -> (result: Option<(i32, i32, i32)>) 
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: postcondition not satisfied
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run5/agent2/verification.rs:59:1
+   |
+59 | / match result {
+60 | |         None => !_carina_spec_find::solution_exists(n as int, v as int),
+61 | |         Some((x, y, z)) => _carina_spec_find::is_valid_solution(
+62 | |             x as int, y as int, z as int,
+63 | |             n as int, v as int
+64 | |         ),
+65 | |     },
+   | |_____^ failed this postcondition
+...
+85 |       None
+   |       ---- at the end of the function body
+
+error: invariant not satisfied before loop
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run5/agent2/verification.rs:72:5
+   |
+72 |     0 <= b < n - a,
+   |     ^^^^^^^^^^^^^^
+
+error: assertion failed
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run5/agent2/verification.rs:78:8
+   |
+78 | assert(_carina_spec_find::is_valid_solution(a as int, b as int, (n - a - b) as int, n as int, v as int));
+   |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ assertion failed
+
+error: aborting due to 3 previous errors
+

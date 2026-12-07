@@ -1,0 +1,76 @@
+{
+  "unit": "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/syntax_round2/verification.rs",
+  "log": "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/syntax_round2/verification.log",
+  "proof_scope": "cheat_contracts",
+  "program_proved": false,
+  "proven": false,
+  "counts": {
+    "verified": 4,
+    "proved": 4,
+    "errors": 2,
+    "total": 6
+  },
+  "output_support": {
+    "module": "_carina_output",
+    "path": "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/syntax_round2/_carina_output.rs",
+    "sha256": "ef3396c40c867b92df62b92cb2580144c2e469d3ed2e94387f36339b2381517b"
+  },
+  "status": "unproved",
+  "reason": "Verus 已进入证明，但存在未证明的目标；这不等同于已找到源码错误：error: assertion failed",
+  "execution_status": "complete",
+  "verification_outcome": "unproved",
+  "command": [
+    "/data7/laix/allStudy/261207_Carina/Carina_B/.tools/verus",
+    "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/syntax_round2/verification.rs",
+    "--crate-type",
+    "lib"
+  ],
+  "returncode": 1,
+  "duration_seconds": 1.045358,
+  "contracted_functions": [
+    "_carina_core"
+  ],
+  "scope": "generated_function_contracts",
+  "input_modified": false,
+  "excluded_functions": [
+    "main"
+  ],
+  "verified_functions": [
+    "_carina_core"
+  ],
+  "binding_coverage": {
+    "complete": true,
+    "all_goals_covered": true,
+    "scope": "selected_function_goals",
+    "bound": {
+      "contract.requires.0": [
+        "_carina_core"
+      ],
+      "contract.requires.1": [
+        "_carina_core"
+      ],
+      "contract.ensures.0": [
+        "_carina_core"
+      ]
+    },
+    "unbound": [],
+    "outside_scope": [],
+    "excluded": [],
+    "reason": ""
+  },
+  "input_sha256": "853489e2dc0ef9aa70e1f65ed0b2898ab55e0c3e93fcfe1cedcba44f5a8f202e",
+  "verification_mode": "cheat",
+  "cheat_mode": true,
+  "requirements_fidelity": false,
+  "whole_program_requirement_proved": false,
+  "cheat": {
+    "strategy": "EX1",
+    "label": "作弊修复",
+    "iterations": 1,
+    "max_iterations": 3,
+    "applied": true,
+    "syntax_fixes": 2,
+    "decision": "agent3/EX1/syntax_round2/repair_syntax.json",
+    "stop_reason": "continue"
+  }
+}

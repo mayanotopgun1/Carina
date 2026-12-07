@@ -1,0 +1,21 @@
+case_id: s149072391
+problem_id: p02389
+row: 2707
+original_run: consistent_case1_run13
+
+[原始整份提交的数据集标签]
+dataset_correctness: true（原始整份提交评测通过）
+dataset_status: Accepted
+
+[本次验证记录]
+verification_outcome: inconclusive（尚无有效证明结论）
+proof_scope: non_main_functions（未记录或其他范围）
+input_modified: false（验证文件与生成版本一致）
+
+[EX1 作弊修复记录：实现保持原样，规约可能偏离需求]
+cheat_enabled: true
+cheat_entered: true
+cheat_iterations: 2
+cheat_max_iterations: 3
+cheat_verification_outcome: proved
+requirements_fidelity: false

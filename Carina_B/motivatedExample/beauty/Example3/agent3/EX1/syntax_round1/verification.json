@@ -1,0 +1,69 @@
+{
+  "unit": "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/syntax_round1/verification.rs",
+  "log": "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/syntax_round1/verification.log",
+  "proof_scope": "cheat_contracts",
+  "program_proved": false,
+  "proven": false,
+  "counts": {
+    "verified": 2,
+    "proved": 2,
+    "errors": 1,
+    "total": 3
+  },
+  "status": "unproved",
+  "reason": "Verus 已进入证明，但存在未证明的目标；这不等同于已找到源码错误：error: possible arithmetic underflow/overflow",
+  "execution_status": "complete",
+  "verification_outcome": "unproved",
+  "command": [
+    "/data7/laix/allStudy/261207_Carina/Carina_B/.tools/verus",
+    "/data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/syntax_round1/verification.rs"
+  ],
+  "returncode": 1,
+  "duration_seconds": 0.88625,
+  "contracted_functions": [
+    "pow"
+  ],
+  "scope": "generated_function_contracts",
+  "input_modified": false,
+  "excluded_functions": [
+    "main"
+  ],
+  "verified_functions": [
+    "pow"
+  ],
+  "binding_coverage": {
+    "complete": true,
+    "all_goals_covered": true,
+    "scope": "selected_function_goals",
+    "bound": {
+      "contract.requires.0": [
+        "pow"
+      ],
+      "contract.ensures.0": [
+        "pow"
+      ],
+      "contract.ensures.1": [
+        "pow"
+      ]
+    },
+    "unbound": [],
+    "outside_scope": [],
+    "excluded": [],
+    "reason": ""
+  },
+  "input_sha256": "adb276539895ff3b5bcf9e8f4449d6381185429ce5208dc10de6079da4118090",
+  "verification_mode": "cheat",
+  "cheat_mode": true,
+  "requirements_fidelity": false,
+  "whole_program_requirement_proved": false,
+  "cheat": {
+    "strategy": "EX1",
+    "label": "作弊修复",
+    "iterations": 0,
+    "max_iterations": 3,
+    "applied": true,
+    "syntax_fixes": 1,
+    "decision": "agent3/EX1/syntax_round1/repair_syntax.json",
+    "stop_reason": "continue"
+  }
+}

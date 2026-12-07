@@ -1,0 +1,21 @@
+verification results:: 2 verified, 1 errors
+note: function body check: not all errors may have been reported; rerun with a higher value for --multiple-errors to find other potential errors in this function
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/syntax_round1/verification.rs:37:1
+   |
+37 | fn pow(v: i64, p: usize) -> (result: i64) 
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: possible arithmetic underflow/overflow
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/syntax_round1/verification.rs:48:9
+   |
+48 |         v * pow(v, p - 1) % MOD 
+   |         ^^^^^^^^^^^^^^^^^
+
+error: possible arithmetic underflow/overflow
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run11/agent3/EX1/syntax_round1/verification.rs:50:13
+   |
+50 |         pow(v * v % MOD, p / 2)
+   |             ^^^^^
+
+error: aborting due to 2 previous errors
+

@@ -1,0 +1,9 @@
+{
+  "functions": [
+    {
+      "name": "find",
+      "contract": "requires\n_carina_spec_find::valid_input(n as int, v as int),\nensures\nmatch result {\n        Some((x, y, z)) => _carina_spec_find::is_valid_solution(\n            x as int, y as int, z as int,\n            n as int, v as int\n        ),\n        None => true,\n    },",
+      "body": "{\n    for a in 0..=n {\n        for b in 0..(n - a)\n        invariant\n            0 <= a <= n,\n            0 <= b <= n - a,\n        {\n            let c = n - a - b;\n            if a * 10000 + b * 5000 + c * 1000 == v {\n                return Some((a, b, c));\n            }\n        }\n    }\n    None\n}"
+    }
+  ]
+}

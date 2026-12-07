@@ -1,0 +1,6 @@
+{
+  "sample_id": "s149072391",
+  "original_requirement": "Rectangle\n\n Write a program which calculates the area and perimeter of a given rectangle.\n\nInput\n\n The length a and breadth b of the rectangle are given in a line separated by a single space.\n\nOutput\n\n Print the area and perimeter of the rectangle in a line. The two integers should be separated by a single space.\n\nConstraints\n\n-  1 ≤ a, b ≤ 100\n\nSample Input 1\n\n3 5\n\nSample Output 1\n\n15 16",
+  "requirement": "1. 程序应在由单个空格分隔的一行中输入矩形的长 a 和宽 b。\n2. 输入的 a 和 b 应满足 1 ≤ a, b ≤ 100。\n3. 程序应计算矩形的面积（长乘宽）。\n4. 程序应计算矩形的周长（2 倍的长加宽之和）。\n5. 程序应在同一行输出面积和周长，两整数之间用单个空格分隔。",
+  "correctness": true
+}

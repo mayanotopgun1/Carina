@@ -1,0 +1,31 @@
+{
+  "sample_id": "s855468510",
+  "verdict": "inconsistent",
+  "summary": "最终规约将返回 None 时的后置条件从“无解”弱化为 true，允许对存在解的情形错误返回 None，遗漏原题关键分支要求。",
+  "differences": [
+    {
+      "id": "D1",
+      "category": "postcondition_weakened",
+      "severity": "high",
+      "baseline_behavior": "返回 None 时必须保证不存在非负整数 x,y,z 满足 x+y+z=N 且 10000x+5000y+1000z=Y（即 !solution_exists(N,Y)）。",
+      "final_behavior": "返回 None 时后置条件仅为 true，未约束“无解”，实现可以在有解时返回 None 仍满足规约。",
+      "spec_evolution": "Round2 接入规约中 ensures 为 None => !solution_exists(...)，最终规约将 None 分支改为 true，属于后续修复引入的实质弱化。",
+      "likely_cause": "spec_limitation",
+      "test_hint": {
+        "target_condition": "输入存在合法解但实现返回 None",
+        "suggested_inputs": [
+          "9 45000",
+          "2000 20000000",
+          "1000 1234000"
+        ]
+      }
+    }
+  ],
+  "sources": {
+    "baseline_requirement": "agent1/req.json",
+    "initial_spec": "agent2/spec_round2.json",
+    "final_spec": "agent3/EX1/spec.json",
+    "translated_requirement": "agent4/req.json",
+    "round1_spec": "agent2/spec_round1.json"
+  }
+}

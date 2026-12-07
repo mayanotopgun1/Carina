@@ -26,6 +26,7 @@ from .strategies import (CHEAT_REPAIR, PROOF_CONFIG, PROOF_COMPLETION,
 from .verifier import SourceError, classify_verification, compose_verus
 
 logger = logging.getLogger(__name__)
+progress = logging.getLogger('carina_b.progress')
 
 _CHEAT_MARKS = {
     'verification_mode': 'cheat',
@@ -183,15 +184,17 @@ def run_cheat_repairs(out: Path, code: Optional[str], specification: Mapping[str
             syntax_iteration += 1
             round_directory = directory / ('syntax_round' + str(syntax_iteration))
             round_directory.mkdir(parents=True, exist_ok=True)
-            logger.warning('\033[1;33m[Agent3 语法消错 第 %s/%s 次（不扣证明轮数）]\033[0m',
-                           syntax_iteration, max_syntax_fixes)
+            logger.info('\033[1;33m[Agent3 语法消错 第 %s/%s 次（不扣证明轮数）]\033[0m',
+                        syntax_iteration, max_syntax_fixes)
+            progress.info('  .. 语法消错 %s/%s', syntax_iteration, max_syntax_fixes)
             cheat.update(syntax_fixes=syntax_iteration, applied=applied)
         else:
             proof_iteration += 1
             round_directory = directory / ('round' + str(proof_iteration))
             round_directory.mkdir(parents=True, exist_ok=True)
-            logger.warning('\033[1;31m[Agent3 %s %s 第 %s/%s 轮]\033[0m',
-                           CHEAT_REPAIR, strategy_name(CHEAT_REPAIR), proof_iteration, max_iterations)
+            logger.info('\033[1;31m[Agent3 %s %s 第 %s/%s 轮]\033[0m',
+                        CHEAT_REPAIR, strategy_name(CHEAT_REPAIR), proof_iteration, max_iterations)
+            progress.info('  .. EX1 第 %s/%s 轮', proof_iteration, max_iterations)
             cheat.update(iterations=proof_iteration, applied=applied)
         try:
             if is_syntax_pass:
@@ -295,6 +298,7 @@ def run_cheat_repairs(out: Path, code: Optional[str], specification: Mapping[str
             current_bodies = next_bodies
             source, log = repaired_source, log_bytes.decode('utf-8')
             logger.info('Agent3 %s实际复验结果：%s', step_label, verified['status'])
+            progress.info('     %s 结果: %s', step_label, verified['status'])
             if cheat['stop_reason'] != 'continue':
                 return saved
         except Exception as exc:

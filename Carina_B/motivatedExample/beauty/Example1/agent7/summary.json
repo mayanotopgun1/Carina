@@ -1,0 +1,6 @@
+{
+  "sample_id": "s855468510",
+  "status": "skipped",
+  "triggered": false,
+  "reason": "当前运行不属于情况 ③（验证通过 + 偏移不一致 + 首轮无反例），无需启动二次闭环。"
+}

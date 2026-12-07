@@ -1,0 +1,29 @@
+verification results:: 6 verified, 0 errors
+warning: unnecessary trailing semicolon
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/round2/verification.rs:35:3
+   |
+35 | };;
+   |   ^ help: remove this semicolon
+   |
+   = note: `#[warn(redundant_semicolons)]` (part of `#[warn(unused)]`) on by default
+
+warning: 1 warning emitted
+
+warning: unnecessary trailing semicolon
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/round2/verification.rs:35:3
+   |
+35 | };;
+   |   ^ help: remove this semicolon
+   |
+   = note: `#[warn(redundant_semicolons)]` (part of `#[warn(unused)]`) on by default
+
+warning: module `_carina_spec__carina_core` should have a snake case name
+  --> /data7/laix/allStudy/261207_Carina/Carina_B/runs/run13/agent3/EX1/round2/verification.rs:52:5
+   |
+52 | mod _carina_spec__carina_core {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^ help: convert the identifier to snake case: `_carina_spec_carina_core`
+   |
+   = note: `#[warn(non_snake_case)]` (part of `#[warn(nonstandard_style)]`) on by default
+
+warning: 2 warnings emitted
+

@@ -5,7 +5,8 @@
 /.agents/
 /.aws/
 /.codex/
-/.frama-c/
+.frama-c/
+/Carina_C/asterinas/
 
 # Generated runs, model traces, caches and downloaded tools
 runs/
